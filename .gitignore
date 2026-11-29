@@ -32,6 +32,7 @@ dist/
 *.swo
 *~
 .DS_Store
+1alias
 .idea/
 .vscode/
 

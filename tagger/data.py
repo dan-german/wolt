@@ -53,7 +53,9 @@ Template = tuple[Segment, ...]
 
 TEMPLATES: tuple[Template, ...] = (
     # removal
-    *((S, cue, R) for cue in ("with no", "without", "no", "minus")),
+    *((S, cue, R) for cue in (
+        "with no", "without", "no", "minus", "remove", ", remove", ", no",
+    )),
     (S, "no", R, ",", "thanks"),
     (S, "no", R, "please"),
     ("no", R),
@@ -67,17 +69,18 @@ TEMPLATES: tuple[Template, ...] = (
     ("skip the", R),
 
     (S, "with", A, ",", "and", A),
-    *((S, c1, A, c2, A) for c1 in ("with", "and", ",")
-      for c2 in ("with", "and", ",")),
-    *((S, c1, A, c2, A, c3, A) for c1 in ("with", "and", ",")
-      for c2 in ("with", "and", ",")
-      for c3 in ("with", "and", ",")
-      ),
+    *((S, c1, A, c2, A)
+      for c1 in ("with", "with extra", "and", "add", ",")
+      for c2 in ("with", "and", "and extra", ",")),
+    *((S, c1, A, c2, A, c3, A)
+      for c1 in ("with", "with extra", "and", ",")
+      for c2 in ("with", "and", "and extra", ",")
+      for c3 in ("with", "and", ",")),
 
     # addition
     *((S, cue, A) for cue in (
         "and", "with", "with extra", "with lots of",
-        "with double", "plus", "yes",
+        "with double", "plus", "yes", "add", ", add",
     )),
     (S, ",", "and", A),
     (S, "with", A, "please"),
@@ -87,10 +90,30 @@ TEMPLATES: tuple[Template, ...] = (
     ("extra", A, "on my", S),
 
     # mixed
-    *((S, c1, R, c2, A) for c1 in ("with no", "without", "no", "minus")
-      for c2 in ("with", "and", ",")),
-    *((S, c1, R, c2, R) for c1 in ("with no", "without", "no", "minus")
-      for c2 in ("and", ",")),
+    *((S, c1, R, c2, A)
+      for c1 in ("with no", "without", "no", "minus")
+      for c2 in ("with", "with extra", "and", "and extra", ",")),
+    *((S, c1, R, c2, R)
+      for c1 in ("with no", "without", "no", "minus")
+      for c2 in ("and", "or", ",")),
+    *((S, c1, R, c2, R, c3, R)
+      for c1 in ("with no", "without", "no", "minus")
+      for c2 in ("and", "or", ",")
+      for c3 in ("and", "or", ",")),
+    *((S, c1, R, c2, R, c3, A)
+      for c1 in ("with no", "without", "no", "minus")
+      for c2 in ("and", "or", ",")
+      for c3 in ("with", "and", ",")),
+    *((S, c1, A, c2, A, c3, R)
+      for c1 in ("with", "with extra", "and")
+      for c2 in ("and", "and extra", ",")
+      for c3 in ("and no", "without", "no")),
+    *((S, c1, A, c2, R)
+      for c1 in ("with", "with extra", "add", ", add")
+      for c2 in (
+          "and no", "without", "but no", "but without",
+          ", no", ", without", ", remove", "remove",
+      )),
     (S, "no", R, ",", R, ",", R),
     (S, "with", A, "and no", R),
     (S, "with no", R, "but", A),

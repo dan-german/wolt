@@ -51,11 +51,11 @@ SUBJECT_CUES = frozenset({"with", "and", "or", "no", "without"})
 Segment = Role | str
 Template = tuple[Segment, ...]
 
+NO = ("with no", "without", "no", "minus")
+
 TEMPLATES: tuple[Template, ...] = (
     # removal
-    *((S, cue, R) for cue in (
-        "with no", "without", "no", "minus", "remove", ", remove", ", no",
-    )),
+    *((S, cue, R) for cue in (*NO, "remove", ", remove", ", no")),
     (S, "no", R, ",", "thanks"),
     (S, "no", R, "please"),
     ("no", R),
@@ -68,33 +68,31 @@ TEMPLATES: tuple[Template, ...] = (
     ("hold the", R),
     ("skip the", R),
 
-    (S, "with", A, ",", "and", A),
-    *((S, c1, A, c2, A)
-      for c1 in ("with", "with extra", "and", "add", ",")
-      for c2 in ("with", "and", "and extra", ",")),
-    *((S, c1, A, c2, A, c3, A)
-      for c1 in ("with", "with extra", "and", ",")
-      for c2 in ("with", "and", "and extra", ",")
-      for c3 in ("with", "and", ",")),
-
     # addition
     *((S, cue, A) for cue in (
         "and", "with", "with extra", "with lots of",
-        "with double", "plus", "yes", "add", ", add",
+        "with double", "plus", "yes", "add", ", add", ", and",
     )),
-    (S, ",", "and", A),
     (S, "with", A, "please"),
     (S, "with", A, "on the side"),
     ("add", A, "to my", S),
     ("add", A, "on my", S),
     ("extra", A, "on my", S),
+    (S, "with", A, ",", "and", A),
+    *((S, c1, A, c2, A)
+      for c1 in ("with", "with extra", "and", "add", ",")
+      for c2 in ("with", "and", "or", "and extra", ",")),
+    *((S, c1, A, c2, A, c3, A)
+      for c1 in ("with", "with extra", "and", ",")
+      for c2 in ("with", "and", "and extra", ",")
+      for c3 in ("with", "and", ",")),
 
     # mixed
     *((S, c1, R, c2, A)
-      for c1 in ("with no", "without", "no", "minus")
+      for c1 in NO
       for c2 in ("with", "with extra", "and", "and extra", ",")),
     *((S, c1, R, c2, R)
-      for c1 in ("with no", "without", "no", "minus")
+      for c1 in NO
       for c2 in ("and", "or", ",")),
     *((S, c1, R, c2, R, c3, R)
       for c1 in ("with no", "without", "no")
@@ -112,12 +110,8 @@ TEMPLATES: tuple[Template, ...] = (
           "and no", "without", "but no", "but without",
           ", no", ", without", ", remove", "remove",
       )),
-    (S, "no", R, ",", R, ",", R),
-    (S, "with", A, "and no", R),
     (S, "with no", R, "but", A),
     (S, "with", A, "instead of", R),
-    (S, "with", A, "but without", R),
-    (S, "with no", R, ",", R),
     (S, "no", R, "no", R),
 
     # plain orders

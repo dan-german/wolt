@@ -15,7 +15,7 @@ class Tagger(nn.Module):
         word_dim=8,
         hidden=64,
         dropout=0.3,
-        window=3,
+        window=4,
     ):
         super().__init__()
         self.window = window

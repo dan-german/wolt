@@ -114,8 +114,8 @@
   <p>We have no query data to inspect. Natural-language phrasing is also more varied and nuanced
     than structured restaurant menus, so we use a neural network rather than hand-written rules.</p>
   <h3>Model (<code>tagger/model.py</code>)</h3>
-  <p>We train a tiny, 76k-parameter fixed-window MLP: each token gets an 8-dimensional embedding, the
-    token and its ±3 neighbours are concatenated into a context window, and a 64-unit hidden
+  <p>We train a tiny, 82k-parameter fixed-window MLP: each token gets an 8-dimensional embedding, the
+    token and its ±5 neighbours are concatenated into a context window, and a 64-unit hidden
     layer predicts one of seven BIO labels.</p>
   <h3>Data (<code>tagger/data.py</code>)</h3>
   <p>We start with templates for the phrasings we expect users to type:

@@ -16,7 +16,7 @@
   <p id="status" aria-live="polite"></p>
   <ol id="results" aria-label="Search results"></ol>
   <hr>
-  <h1>Our corpus (<code>data_report.py</code>)</h1>
+  <h1>Our corpus (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/extra/data_report.py"><code>extra/data_report.py</code></a>)</h1>
   <p><b>95,866</b> dishes from Tallinn, Helsinki, and Stockholm.</p>
   <p><b>1,009,466</b> addition/removal options across <b>160,828</b> option-group instances. </p>
   <p>Only <b>11,274</b> unique group definitions exist. <b>7,802</b> appear more than once (<b>64%</b> in the same
@@ -24,7 +24,7 @@
   <h1>Option classification</h1>
   <p>The corpus doesn't explicitly label options as additions/removals, so we classify them using clues from the
     data.
-    We use an LLM to produce silver labels (<code>llm_labeler.py</code>), then compare our classification rules against
+    We use an LLM to produce silver labels (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/extra/llm_labeler.py"><code>extra/llm_labeler.py</code></a>), then compare our classification rules against
     them:</p>
   <figure class="table-figure">
     <table>
@@ -92,13 +92,14 @@
   </figure>
   <p>Since most group instances are duplicates, we rely on unique group definitions, so large chains don't dominate
     recall.</p>
-  <p>Impact and coverage are measured separately on unique items per group and unique restaurants.
-    (<code>extra/rule_report.py</code>)</p>
+  <p>Impact and coverage are measured separately on unique items per group and unique restaurants. Further rules are
+    tested, but the added complexity isn't worth the gains, so we stop here.
+    (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/extra/rule_report.py"><code>extra/rule_report.py</code></a>)</p>
   <h1>Retrieval</h1>
   <p>We build an index over dish names and descriptions, plus two phrase maps: one for additions and one for
-    removals. (<code>src/index.py</code>)</p>
+    removals. (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/src/index.py"><code>src/index.py</code></a>)</p>
   <p>BM25 retrieves candidate dishes by subject: <b>pizza</b>, <b>hamburger</b>, <b>sushi</b>, and so on. The maps
-    then score each dish by how many <b>requested</b> modifiers it offers. (<code>src/search.py</code>)</p>
+    then score each dish by how many <b>requested</b> modifiers it offers. (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/src/search.py"><code>src/search.py</code></a>)</p>
   <p>When the query has no subject, candidates come directly from the phrase maps.</p>
   <h1>Tagger</h1>
   <p>The tagger parses a natural-language query into three parts: a <b>subject</b>, <b>additions</b>, and
@@ -113,18 +114,18 @@
   </p>
   <p>We have no query data to inspect. Natural-language phrasing is also more varied and nuanced
     than structured restaurant menus, so we use a neural network rather than hand-written rules.</p>
-  <h3>Model (<code>tagger/model.py</code>)</h3>
+  <h3>Model (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/tagger/model.py"><code>tagger/model.py</code></a>)</h3>
   <p>We train a tiny, 82k-parameter fixed-window MLP: each token gets an 8-dimensional embedding, the
     token and its ±5 neighbours are concatenated into a context window, and a 64-unit hidden
     layer predicts one of seven BIO labels.</p>
-  <h3>Data (<code>tagger/data.py</code>)</h3>
+  <h3>Data (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/tagger/data.py"><code>tagger/data.py</code></a>)</h3>
   <p>We start with templates for the phrasings we expect users to type:
     <code>&lt;subject&gt; with no &lt;removal&gt;</code>,
     <code>&lt;subject&gt; with &lt;addition&gt;</code>, and so on.
     We fill those templates with real subjects, additions, and removals from the corpus, generating
     <b>30,000</b> synthetic queries.
   </p>
-  <h3>Debugging ambiguity (<code>extra/priors.py</code>)</h3>
+  <h3>Debugging ambiguity (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/extra/priors.py"><code>extra/priors.py</code></a>)</h3>
   <p>Natural language can be ambiguous:</p>
   <p class="annotated">
     <span class="chunk subject"><span class="word">hamburger</span><span class="role">subject</span></span>

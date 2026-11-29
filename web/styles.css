@@ -19,8 +19,19 @@ code {
   font-size: 0.80em;
   line-height: 1;
   vertical-align: middle;
-  background: #d0e1ff;
+  background: #eaf2ff;
   border-radius: 3px;
+}
+
+a:has(> code) {
+  color: #2b4c7e;
+  text-decoration: underline;
+  text-decoration-color: #a3c0e8;
+  text-underline-offset: 2px;
+}
+
+a:has(> code):hover code {
+  background: #d6e6ff;
 }
 
 .hint {

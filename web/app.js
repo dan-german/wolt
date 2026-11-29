@@ -1,0 +1,462 @@
+const input = document.querySelector("#query");
+const status = document.querySelector("#status");
+const results = document.querySelector("#results");
+const tokenPreview = document.querySelector("#tokens");
+
+const K1 = 1.2;
+const B = 0.75;
+const LIMIT = 10;
+
+const GENERIC_BRAND_WORDS = new Set([
+  "ravintola", "restaurant", "restaurang", "cafe", "pizzeria",
+  "pizza", "sushi", "burger", "grill", "kebab", "thai",
+  "bar", "pub", "r", "the", "la", "da",
+]);
+
+const ADDITION_PREFIX = new Set(["add", "added", "extra", "more", "with"]);
+const REMOVAL_PREFIX = new Set(["no", "without", "remove"]);
+const RESPONSE_TOKENS = new Set([
+  "no", "thanks", "thank", "you", "please", "ok", "okay", "yes",
+]);
+const ARTICLES = new Set(["a", "an", "the"]);
+const CLOSE_PUNCTUATION = new Set([",", ".", "!", "?", ";", ":", ")", "]", "}"]);
+const OPEN_PUNCTUATION = new Set(["(", "[", "{"]);
+
+const QUANTITY_RE =
+  /(?<![\p{L}\p{N}_])(?:\p{Nd}+\s*[x×]\s*)?\p{Nd}+(?:[.,]\p{Nd}+)?[\s-]*(?:liters?|grams?|pieces?|pcs?|kpl|tk|cm|mm|oz|ml|cl|dl|kg|gr|g|l|st)(?![\p{L}\p{N}_])\.?(?:\s+of(?![\p{L}\p{N}_]))?|(?<![\p{L}\p{N}_])\p{Nd}+\s*[x×](?![\p{L}\p{N}_])/giu;
+
+let indexPromise;
+let taggerPromise;
+let loaded = false;
+let requestId = 0;
+
+async function fetchGzipJson(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const isGzip = bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
+  if (!isGzip) {
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  const stream = new Blob([bytes])
+    .stream()
+    .pipeThrough(new DecompressionStream("gzip"));
+  return new Response(stream).json();
+}
+
+function loadIndex() {
+  if (!indexPromise) {
+    indexPromise = fetchGzipJson("./public/data/index.json.gz")
+      .then((index) => {
+        index.tokenIds = new Map(
+          index.tokens.map((token, id) => [token, id])
+        );
+        index.addKeySets = index.add_keys.map(
+          (key) => new Set(key.map((id) => index.tokens[id]))
+        );
+        index.remKeySets = index.rem_keys.map(
+          (key) => new Set(key.map((id) => index.tokens[id]))
+        );
+        return index;
+      })
+      .catch((error) => {
+        indexPromise = undefined;
+        throw error;
+      });
+  }
+  return indexPromise;
+}
+
+function loadTagger() {
+  if (!taggerPromise) {
+    taggerPromise = fetchGzipJson("./public/data/tagger.json.gz")
+      .then((data) => ({
+        window: data.window,
+        wordDim: data.word_dim,
+        hidden: data.hidden,
+        labels: data.labels,
+        word2id: new Map(Object.entries(data.word2id)),
+        embedding: new Float32Array(data.embedding),
+        fcWeight: new Float32Array(data.fc_weight),
+        fcBias: new Float32Array(data.fc_bias),
+        headWeight: new Float32Array(data.head_weight),
+        headBias: new Float32Array(data.head_bias),
+      }))
+      .catch((error) => {
+        taggerPromise = undefined;
+        throw error;
+      });
+  }
+  return taggerPromise;
+}
+
+function foldText(text) {
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/(?![\uFE00-\uFE0F\u{E0100}-\u{E01EF}])\p{M}/gu, "")
+    .replace(/['’]/g, "");
+}
+
+function tokenize(text) {
+  return foldText(text).match(/[a-z0-9]+/g) ?? [];
+}
+
+function stripArticle(tokens) {
+  return tokens.length && ARTICLES.has(tokens[0])
+    ? tokens.slice(1)
+    : tokens;
+}
+
+function optionKey(text) {
+  const tokens = tokenize(text);
+  if (!tokens.length || tokens.every((token) => RESPONSE_TOKENS.has(token))) {
+    return null;
+  }
+
+  const prefix = tokens[0];
+  if (REMOVAL_PREFIX.has(prefix) && tokens.length === 1) return null;
+
+  const stripped = tokenize(text.replace(QUANTITY_RE, " "));
+  if (!stripped.length) return null;
+
+  const nameTokens = REMOVAL_PREFIX.has(prefix) || ADDITION_PREFIX.has(prefix)
+    ? stripArticle(stripped.slice(1))
+    : stripArticle(stripped);
+
+  return nameTokens.length ? new Set(nameTokens) : null;
+}
+
+function taggerTokenize(text) {
+  return foldText(text).match(/[a-z0-9]+|[^\p{L}\p{N}_\s]/gu) ?? [];
+}
+
+function decode(words, tags) {
+  const query = { subject: [], additions: [], removals: [] };
+  let role = null;
+  let buffer = [];
+
+  function close() {
+    if (role === "SUBJECT") query.subject.push(...buffer);
+    else if (role === "ADDITION") query.additions.push(buffer.join(" "));
+    else if (role === "REMOVAL") query.removals.push(buffer.join(" "));
+  }
+
+  for (let i = 0; i <= words.length; i++) {
+    const word = i < words.length ? words[i] : "";
+    const tag = i < tags.length ? tags[i] : "O";
+
+    if (tag.startsWith("I-") && tag.slice(2) === role) {
+      buffer.push(word);
+      continue;
+    }
+
+    close();
+    role = tag === "O" ? null : tag.slice(2);
+    buffer = tag === "O" ? [] : [word];
+  }
+
+  return query;
+}
+
+function taggerPredict(model, text) {
+  const words = taggerTokenize(text);
+  const unk = model.word2id.get("<unk>");
+  const ids = words.map((word) => model.word2id.get(word) ?? unk);
+  const tags = [];
+  const { window, wordDim, hidden, labels } = model;
+  const width = window * 2 + 1;
+  const features = new Float32Array(width * wordDim);
+  const activations = new Float32Array(hidden);
+
+  for (let i = 0; i < ids.length; i++) {
+    features.fill(0);
+
+    for (let offset = -window; offset <= window; offset++) {
+      const position = i + offset;
+      if (position < 0 || position >= ids.length) continue;
+      const source = ids[position] * wordDim;
+      const target = (offset + window) * wordDim;
+      for (let dim = 0; dim < wordDim; dim++) {
+        features[target + dim] = model.embedding[source + dim];
+      }
+    }
+
+    for (let unit = 0; unit < hidden; unit++) {
+      let value = model.fcBias[unit];
+      const row = unit * features.length;
+      for (let feature = 0; feature < features.length; feature++) {
+        value += model.fcWeight[row + feature] * features[feature];
+      }
+      activations[unit] = Math.max(0, value);
+    }
+
+    let best = 0;
+    let bestScore = -Infinity;
+    for (let label = 0; label < labels.length; label++) {
+      let value = model.headBias[label];
+      const row = label * hidden;
+      for (let unit = 0; unit < hidden; unit++) {
+        value += model.headWeight[row + unit] * activations[unit];
+      }
+      if (value > bestScore) {
+        bestScore = value;
+        best = label;
+      }
+    }
+
+    tags.push(labels[best]);
+  }
+
+  return { words, tags, query: decode(words, tags) };
+}
+
+function renderTokens(prediction) {
+  tokenPreview.replaceChildren();
+  const { words, tags } = prediction;
+  let previous = "";
+
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i];
+
+    if (i > 0 && !CLOSE_PUNCTUATION.has(word) &&
+      !OPEN_PUNCTUATION.has(previous)) {
+      tokenPreview.append(" ");
+    }
+
+    const span = document.createElement("span");
+    span.className = "token";
+    const tag = tags[i];
+    if (tag.endsWith("SUBJECT")) span.classList.add("subject");
+    else if (tag.endsWith("ADDITION")) span.classList.add("addition");
+    else if (tag.endsWith("REMOVAL")) span.classList.add("removal");
+    span.textContent = word;
+    tokenPreview.append(span);
+    previous = word;
+  }
+}
+
+function chainKey(restaurant) {
+  const tokens = tokenize(restaurant);
+  if (tokens.length === 0) return restaurant;
+  return GENERIC_BRAND_WORDS.has(tokens[0])
+    ? tokens.slice(0, 2).join(" ")
+    : tokens[0];
+}
+
+function bm25(index, queryTokens) {
+  const scores = new Map();
+
+  for (const token of new Set(queryTokens)) {
+    const tokenId = index.tokenIds.get(token);
+    if (tokenId === undefined) continue;
+
+    const flat = index.postings[tokenId];
+    const n = flat.length / 2;
+    const idf = Math.log(1 + (index.n - n + 0.5) / (n + 0.5));
+
+    for (let i = 0; i < flat.length; i += 2) {
+      const doc = flat[i];
+      const tf = flat[i + 1];
+      const norm = 1 - B + B * index.dl[doc] / index.avgdl;
+      const score = idf * tf * (K1 + 1) / (tf + K1 * norm);
+      scores.set(doc, (scores.get(doc) ?? 0) + score);
+    }
+  }
+
+  return [...scores].sort((a, b) => b[1] - a[1]);
+}
+
+function isSubset(queryKey, dishKey) {
+  if (queryKey.size > dishKey.size) return false;
+  for (const token of queryKey) {
+    if (!dishKey.has(token)) return false;
+  }
+  return true;
+}
+
+function modifierCandidates(index, queryAdds, queryRems) {
+  const docs = new Set();
+
+  function addCandidates(queryKeys, keySets, byKey) {
+    for (const queryKey of queryKeys) {
+      for (let keyId = 0; keyId < keySets.length; keyId++) {
+        if (!isSubset(queryKey, keySets[keyId])) continue;
+        for (const doc of byKey[keyId]) docs.add(doc);
+      }
+    }
+  }
+
+  addCandidates(queryRems, index.remKeySets, index.rem_by_key);
+  addCandidates(queryAdds, index.addKeySets, index.add_by_key);
+
+  return [...docs].map((doc) => [doc, 0]);
+}
+
+function matchOptions(docOptions, queryKeys, keySets) {
+  const matches = [];
+
+  for (const queryKey of queryKeys) {
+    let best = null;
+
+    for (const [keyId, nameId] of docOptions) {
+      const key = keySets[keyId];
+      if (!isSubset(queryKey, key)) continue;
+
+      const extra = key.size - queryKey.size;
+      if (best === null || extra < best.extra) {
+        best = { nameId, extra };
+      }
+    }
+
+    if (best) matches.push(best);
+  }
+
+  return matches;
+}
+
+function scoreDishes(index, parsed) {
+  const queryAdds = parsed.additions.map(optionKey).filter(Boolean);
+  const queryRems = parsed.removals.map(optionKey).filter(Boolean);
+  const candidates = parsed.subject.length
+    ? bm25(index, parsed.subject)
+    : modifierCandidates(index, queryAdds, queryRems);
+  const scored = [];
+
+  for (const [doc, bm25Score] of candidates) {
+    const matchedAdds = matchOptions(
+      index.doc_add[doc], queryAdds, index.addKeySets
+    );
+    const matchedRems = matchOptions(
+      index.doc_rem[doc], queryRems, index.remKeySets
+    );
+
+    scored.push({
+      doc,
+      bm25: bm25Score,
+      matchedAdds,
+      matchedRems,
+      missingAdds: queryAdds.length - matchedAdds.length,
+      missingRems: queryRems.length - matchedRems.length,
+      extraAdds: matchedAdds.reduce((sum, match) => sum + match.extra, 0),
+      extraRems: matchedRems.reduce((sum, match) => sum + match.extra, 0),
+    });
+  }
+
+  scored.sort((a, b) =>
+    a.missingRems - b.missingRems ||
+    a.extraRems - b.extraRems ||
+    a.missingAdds - b.missingAdds ||
+    a.extraAdds - b.extraAdds ||
+    b.bm25 - a.bm25
+  );
+
+  return scored;
+}
+
+function dedupeChains(index, hits) {
+  const seen = new Set();
+  const unique = [];
+
+  for (const hit of hits) {
+    const chain = chainKey(index.dishes[hit.doc][1]);
+    if (seen.has(chain)) continue;
+    seen.add(chain);
+    unique.push(hit);
+    if (unique.length === LIMIT) break;
+  }
+
+  return unique;
+}
+
+function render(index, hits, query) {
+  results.replaceChildren();
+
+  if (hits.length === 0) {
+    status.textContent = `No matches for “${query}”.`;
+    return;
+  }
+
+  const fragment = document.createDocumentFragment();
+  for (const hit of hits) {
+    const [name, restaurant, city] = index.dishes[hit.doc];
+    const item = document.createElement("li");
+    const title = document.createElement("strong");
+    title.textContent = name;
+    item.append(
+      title,
+      ` — ${restaurant}, ${city.charAt(0).toUpperCase()}${city.slice(1)}`
+    );
+
+    const additions = hit.matchedAdds.map(
+      (match) => index.names[match.nameId].trim()
+    );
+    const removals = hit.matchedRems.map(
+      (match) => index.names[match.nameId].trim()
+    );
+
+    if (additions.length || removals.length) {
+      const modifiers = document.createElement("div");
+      modifiers.className = "modifiers";
+
+      if (additions.length) {
+        const span = document.createElement("span");
+        span.className = "mod-add";
+        span.textContent = `+ ${additions.join(", ")}`;
+        modifiers.append(span);
+      }
+
+      if (removals.length) {
+        if (additions.length) modifiers.append(" · ");
+        const span = document.createElement("span");
+        span.className = "mod-rem";
+        span.textContent = `− ${removals.join(", ")}`;
+        modifiers.append(span);
+      }
+
+      item.append(document.createElement("br"), modifiers);
+    }
+
+    fragment.append(item);
+  }
+
+  results.append(fragment);
+  status.textContent = "";
+}
+
+async function search() {
+  const query = input.value.trim();
+  const current = ++requestId;
+
+  if (!query) {
+    results.replaceChildren();
+    tokenPreview.replaceChildren();
+    status.textContent = "";
+    return;
+  }
+
+  if (!loaded) status.textContent = "Loading search data…";
+
+  try {
+    const [index, tagger] = await Promise.all([loadIndex(), loadTagger()]);
+    if (current !== requestId) return;
+    loaded = true;
+
+    const prediction = taggerPredict(tagger, query);
+    renderTokens(prediction);
+    const hits = dedupeChains(index, scoreDishes(index, prediction.query));
+    render(index, hits, query);
+  } catch (error) {
+    if (current !== requestId) return;
+    console.error(error);
+    status.textContent = "Could not load the search data.";
+  }
+}
+
+input.addEventListener("input", search);
+
+const initialQuery = new URLSearchParams(location.search).get("q");
+if (initialQuery) {
+  input.value = initialQuery;
+  search();
+}

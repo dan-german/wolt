@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>food</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+
+<body>
+  <input id="query" type="search" size="50" placeholder="pizza with pineapple" autocomplete="off" spellcheck="false"
+    autofocus>
+  <span class="hint">careful — typos aren't handled yet :)</span>
+  <div id="tokens" class="tokens" aria-hidden="true"></div>
+  <p id="status" aria-live="polite"></p>
+  <ol id="results" aria-label="Search results"></ol>
+  <hr>
+  <h1>Our corpus (<code>data_report.py</code>)</h1>
+  <p><b>95,866</b> dishes from Tallinn, Helsinki, and Stockholm.</p>
+  <p><b>1,009,466</b> addition/removal options across <b>160,828</b> option-group instances. </p>
+  <p>Only <b>11,274</b> unique group definitions exist. <b>7,802</b> appear more than once (<b>64%</b> in the same
+    restaurant, <b>33%</b> across branches of the same chain).</p>
+  <h1>Option classification</h1>
+  <p>The corpus doesn't explicitly label options as additions/removals, so we classify them using clues from the
+    data.
+    We use an LLM to produce silver labels (<code>llm_labeler.py</code>), then compare our classification rules against
+    them:</p>
+  <figure class="table-figure">
+    <table>
+      <thead>
+        <tr>
+          <th rowspan="2" scope="col">VARIANT</th>
+          <th rowspan="2" scope="col">RULE</th>
+          <th colspan="2" scope="colgroup">ADDITION</th>
+          <th colspan="2" scope="colgroup">REMOVAL</th>
+        </tr>
+        <tr>
+          <th scope="col">PRECISION</th>
+          <th scope="col">RECALL</th>
+          <th scope="col">PRECISION</th>
+          <th scope="col">RECALL</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>v0</td>
+          <td>A leading no/without/remove means removal; otherwise addition.</td>
+          <td>97.09%</td>
+          <td>99.96%</td>
+          <td>78.19%</td>
+          <td>83.79%</td>
+        </tr>
+        <tr>
+          <td>v1</td>
+          <td>If the group name looks like a removal group, bare values become removals.</td>
+          <td>97.77%</td>
+          <td>99.91%</td>
+          <td>79.38%</td>
+          <td>94.41%</td>
+        </tr>
+        <tr>
+          <td>v2</td>
+          <td>Ignore plain yes/no groups.</td>
+          <td>97.85%</td>
+          <td>99.73%</td>
+          <td>86.43%</td>
+          <td>94.41%</td>
+        </tr>
+        <tr>
+          <td>v3</td>
+          <td>In a required choice group, “No X” means decline, not remove.</td>
+          <td>97.85%</td>
+          <td>99.73%</td>
+          <td>94.59%</td>
+          <td>92.69%</td>
+        </tr>
+        <tr>
+          <td>v4</td>
+          <td>Remove sizes and quantities; if only a quantity remains, skip the value.</td>
+          <td>98.08%</td>
+          <td>99.63%</td>
+          <td>94.59%</td>
+          <td>92.69%</td>
+        </tr>
+      </tbody>
+    </table>
+    <figcaption>
+      <p>We prioritize precision over recall: showing a modification the user didn't ask for is worse than missing one.
+      </p>
+    </figcaption>
+  </figure>
+  <p>Since most group instances are duplicates, we rely on unique group definitions, so large chains don't dominate
+    recall.</p>
+  <p>Impact and coverage are measured separately on unique items per group and unique restaurants.
+    (<code>extra/rule_report.py</code>)</p>
+  <h1>Retrieval</h1>
+  <p>We build an index over dish names and descriptions, plus two phrase maps: one for additions and one for
+    removals. (<code>src/index.py</code>)</p>
+  <p>BM25 retrieves candidate dishes by subject: <b>pizza</b>, <b>hamburger</b>, <b>sushi</b>, and so on. The maps
+    then score each dish by how many <b>requested</b> modifiers it offers. (<code>src/search.py</code>)</p>
+  <p>When the query has no subject, candidates come directly from the phrase maps.</p>
+  <h1>Tagger</h1>
+  <p>The tagger parses a natural-language query into three parts: a <b>subject</b>, <b>additions</b>, and
+    <b>removals</b>.
+  </p>
+  <p class="annotated">
+    <span class="chunk subject"><span class="word">hamburger</span><span class="role">subject</span></span>
+    with
+    <span class="chunk addition"><span class="word">bacon</span><span class="role">addition</span></span>
+    and no
+    <span class="chunk removal"><span class="word">tomato</span><span class="role">removal</span></span>
+  </p>
+  <p>We have no query data to inspect. Natural-language phrasing is also more varied and nuanced
+    than structured restaurant menus, so we use a neural network rather than hand-written rules.</p>
+  <h3>Model (<code>tagger/model.py</code>)</h3>
+  <p>We train a tiny, 76k-parameter fixed-window MLP: each token gets an 8-dimensional embedding, the
+    token and its ±3 neighbours are concatenated into a context window, and a 64-unit hidden
+    layer predicts one of seven BIO labels.</p>
+  <h3>Data (<code>tagger/data.py</code>)</h3>
+  <p>We start with templates for the phrasings we expect users to type:
+    <code>&lt;subject&gt; with no &lt;removal&gt;</code>,
+    <code>&lt;subject&gt; with &lt;addition&gt;</code>, and so on.
+    We fill those templates with real subjects, additions, and removals from the corpus, generating
+    <b>30,000</b> synthetic queries.
+  </p>
+  <h3>Debugging ambiguity (<code>extra/priors.py</code>)</h3>
+  <p>Natural language can be ambiguous:</p>
+  <p class="annotated">
+    <span class="chunk subject"><span class="word">hamburger</span><span class="role">subject</span></span>
+    with no
+    <span class="chunk removal"><span class="word">tomato</span><span class="role">removal</span></span>
+    and
+    <span class="chunk unknown"><span class="word">onion</span><span class="role">?</span></span>
+  </p>
+  <p>Does <em>"and onion"</em> continue the removal, or add an onion? My intuition says it continues the removal, since
+    it isn't a typical addition:</p>
+  <p class="annotated">
+    <span class="chunk subject"><span class="word">hamburger</span><span class="role">subject</span></span>
+    with no
+    <span class="chunk removal"><span class="word">tomato</span><span class="role">removal</span></span>
+    and
+    <span class="chunk removal"><span class="word">onion</span><span class="role">removal</span></span>
+  </p>
+  <p>But if we change onion to a typical addition such as cola, I'd assume:</p>
+  <p class="annotated">
+    <span class="chunk subject"><span class="word">hamburger</span><span class="role">subject</span></span>
+    with no
+    <span class="chunk removal"><span class="word">tomato</span><span class="role">removal</span></span>
+    and
+    <span class="chunk addition"><span class="word">cola</span><span class="role">addition</span></span>
+  </p>
+  <p>This matches the tagger's current behavior: onion is removal-heavy and cola is addition-heavy
+    in our training data. We train on both templates:</p>
+  <p>
+    <code>&lt;subject&gt; with no &lt;removal&gt; and &lt;removal&gt;</code><br>
+    <code>&lt;subject&gt; with no &lt;removal&gt; and &lt;addition&gt;</code>
+  </p>
+  <p>The cue frame is identical in both, so the model cannot resolve the final slot from the frame
+    alone. It has to learn lexical priors: onion as removal-heavy, cola as addition-heavy. With real-life data, our
+    model can learn nuances across languages and localities.</p>
+  <script type="module" src="./app.js"></script>
+</body>
+
+</html

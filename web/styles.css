@@ -1,0 +1,205 @@
+body {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+  box-sizing: border-box;
+  }
+
+h1 {
+  margin: 2rem 0 1.5rem;
+  font-size: 1.75rem;
+}
+
+h3 {
+  margin-top: 1.75rem;
+}
+
+code {
+  padding: 0.05em 0.3em;
+  font-size: 0.80em;
+  line-height: 1;
+  vertical-align: middle;
+  background: #d0e1ff;
+  border-radius: 3px;
+}
+
+.hint {
+  margin-left: 0.5rem;
+  font-size: 0.85rem;
+  color: #777;
+}
+
+.tokens {
+  margin: 0.4rem 0 0;
+  font-size: 0.95rem;
+  line-height: 1.8;
+  color: #777;
+}
+
+.tokens:empty {
+  display: none;
+}
+
+.tokens .token {
+  padding-bottom: 0.1rem;
+}
+
+.tokens .subject,
+.tokens .addition,
+.tokens .removal {
+  font-weight: 600;
+}
+
+.tokens .subject {
+  color: #333;
+  border-bottom: 2px solid #333;
+}
+
+.tokens .addition {
+  color: #2d9842;
+  border-bottom: 2px solid #2d9842;
+}
+
+.tokens .removal {
+  color: #b93b3b;
+  border-bottom: 2px solid #b93b3b;
+}
+
+.annotated {
+  margin: 1.5rem 0 1rem;
+  font-size: 1.1rem;
+  line-height: 2;
+  text-align: center;
+  color: #555;
+}
+
+.chunk {
+  position: relative;
+  display: inline-block;
+  padding-bottom: 1.1rem;
+}
+
+.chunk .word {
+  padding-bottom: 0.15rem;
+  font-weight: 600;
+  border-bottom: 2px solid currentColor;
+}
+
+.chunk .role {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  font-size: 0.65rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #666;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.chunk.subject .word {
+  color: #333;
+}
+
+.chunk.removal .word {
+  color: #b93b3b;
+}
+
+.chunk.addition .word {
+  color: #2d9842;
+}
+
+.chunk.unknown .word {
+  color: #9a6a00;
+  border-bottom-style: dashed;
+}
+
+.chunk.unknown .role {
+  color: #9a6a00;
+}
+
+.modifiers {
+  margin-top: 0.15rem;
+  font-size: 0.9rem;
+}
+
+.mod-add {
+  color: #2d9842;
+}
+
+.mod-rem {
+  color: #b93b3b;
+}
+
+table {
+  border-collapse: collapse;
+  margin: 2rem 0;
+}
+
+.table-figure {
+  margin: 2rem 0;
+}
+
+.table-figure table {
+  margin: 0;
+}
+
+.table-figure figcaption {
+  margin-top: 0.35rem;
+  font-size: 0.8rem;
+  text-align: center;
+  color: #555;
+}
+
+.table-figure figcaption p {
+  margin: 0.25rem 0 0;
+}
+
+.table-figure figcaption p:first-child {
+  margin-top: 0;
+}
+
+th,
+td {
+  padding: 0.25rem 0.5rem;
+  vertical-align: top;
+  border: 1px solid #000000;
+}
+
+thead th {
+  text-align: center;
+  vertical-align: middle;
+  font-size: 0.75rem;
+}
+
+tbody td:first-child {
+  text-align: center;
+}
+
+tbody td:nth-child(n+3) {
+  text-align: right;
+}
+
+/* Variant and description columns */
+thead tr:first-child th:nth-child(1),
+thead tr:first-child th:nth-child(2),
+tbody td:nth-child(1),
+tbody td:nth-child(2) {
+  background: #e1e1e1;
+}
+
+/* Addition columns */
+thead tr:first-child th:nth-child(3),
+thead tr:nth-child(2) th:nth-child(-n+2),
+tbody td:nth-child(3),
+tbody td:nth-child(4) {
+  background: #d9ffd9;
+}
+
+/* Removal columns */
+thead tr:first-child th:nth-child(4),
+thead tr:nth-child(2) th:nth-child(n+3),
+tbody td:nth-child(5),
+tbody td:nth-child(6) {
+  background: #ffd7d7;
+}

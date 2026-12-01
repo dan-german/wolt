@@ -86,13 +86,12 @@
       </tbody>
     </table>
     <figcaption>
-      <p>We prioritize precision over recall: showing a modification the user didn't ask for is worse than missing one.
+      <p>Unique group definitions. We prioritize precision over recall: showing a modification the user didn't ask for is worse than missing one.
       </p>
     </figcaption>
   </figure>
-  <p>Since most group instances are duplicates, we rely on <b>unique group definitions</b>, so large chains don't dominate
-    recall.</p>
-  <p>Impact and coverage are measured separately across <b>unique dishes</b> and <b>unique restaurants</b>. Further rules are
+  <p>We measure impact and coverage on <b>unique group definitions</b>, <b>unique dishes</b> and <b>unique restaurants</b>, so large chains don't end up dominating recall.
+  Further rules are
     tested, but the added complexity isn't worth the gains, so we stop here.
     (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/extra/rule_report.py"><code>extra/rule_report.py</code></a>)</p>
   <h1>Retrieval</h1>

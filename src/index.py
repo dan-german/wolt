@@ -71,7 +71,7 @@ def build_index(dishes: dict[str, Dish]) -> Index:
         for group in dish.option_groups.values():
             for opt in group.options.values():
                 bucket, _name, key_tokens = classify_option(
-                    opt.name, group.name, group.type, group.min
+                    opt.name, group.name, group.min
                 )
                 if bucket is Bucket.NEITHER or not key_tokens:
                     continue

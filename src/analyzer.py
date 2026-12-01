@@ -7,7 +7,6 @@ from dataclasses import dataclass
 ARTICLES = {"a", "an", "the"}
 ADDITION_PREFIX = {"add", "added", "extra", "more", "with"}
 REMOVAL_PREFIX = {"no", "without", "remove"}
-GROUP_REMOVAL_PREFIX = {"remove", "without"}
 RESPONSE_TOKENS = {"no", "thanks", "thank",
                    "you", "please", "ok", "okay", "yes"}
 POSITIVE_RESPONSE_TOKENS = {"yes", "ok", "okay"}
@@ -85,7 +84,6 @@ NONE: tuple[Bucket, str, list[str]] = (Bucket.NEITHER, "", [])
 def classify_option(
     name: str,
     group_name: str = "",
-    group_type: str = "",
     group_min: int = 0,
 ) -> tuple[Bucket, str, list[str]]:
     tokens = tokenize(name)
@@ -114,22 +112,11 @@ def classify_option(
             name_toks = strip_article(stripped)
         # v1 additions in removal groups are actually removals
         if group_toks and group_toks[0] in REMOVAL_PREFIX:
-            # todo: a removal-prefixed group with addition-prefixed options
-            # don't appear in our corpus as of now, but they should be treated
-            # like bugs and discared, because their presentation would be confusing
-            # (e.g. removing: "Add lettuce")
             bucket = Bucket.REMOVAL
             name_toks = strip_article(stripped)
-    # v3 - we make sure that our removal isn't just a mandatory decline.
-    # "Choose a drink" -> "No drink"
-    if bucket is Bucket.REMOVAL and prefix in REMOVAL_PREFIX:
-        is_removal_group = group_toks and group_toks[0] in GROUP_REMOVAL_PREFIX
-        if (
-            not is_removal_group
-            and group_type in {"bool", "choice"}
-            and group_min >= 1
-        ):
-            return NONE
+    # v3 - distinguish "up-sell/offer" groups from genuine ingredient removal groups
+    if prefix == "no" and group_min >= 1:
+        return NONE
 
     return bucket, " ".join(name_toks), name_toks
 
@@ -175,13 +162,13 @@ if __name__ == "__main__":
         Bucket.ADDITION, "no chicken patty", ["no", "chicken", "patty"])
     assert classify_option("") == (Bucket.NEITHER, "", [])
     assert classify_option("No") == (Bucket.NEITHER, "", [])
-    assert classify_option("No Drink", "Choose Drink", "choice", 1) == (
+    assert classify_option("No Drink", "Choose Drink", 1) == (
         Bucket.NEITHER, "", [])
-    assert classify_option(
-        "No onions", "Remove from Big Mac", "choice", 1) == (
+    assert classify_option("Without Drink", "Choose Drink", 1) == (
+        Bucket.REMOVAL, "drink", ["drink"])
+    assert classify_option("No onions", "Remove from Big Mac") == (
         Bucket.REMOVAL, "onions", ["onions"])
-    assert classify_option(
-        "No Drink", "Choose Drink", "multi_choice", 0) == (
+    assert classify_option("No Drink", "Choose Drink", 0) == (
         Bucket.REMOVAL, "drink", ["drink"])
     assert classify_option("Carbonated water 0.5 L") == (
         Bucket.ADDITION, "carbonated water", ["carbonated", "water"])

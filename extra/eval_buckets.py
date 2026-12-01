@@ -53,7 +53,6 @@ def evaluate(groups: list[dict], include_size: bool):
             bucket, _, _ = classify_option(
                 option["name"],
                 group["group"],
-                group.get("type", ""),
                 group.get("min", 0),
             )
             classified_bucket = bucket.name.lower()

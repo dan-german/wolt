@@ -18,7 +18,7 @@ def main() -> None:
         for group in dish.option_groups.values():
             for option in group.options.values():
                 bucket, _, key_tokens = classify_option(
-                    option.name, group.name, group.type, group.min
+                    option.name, group.name, group.min
                 )
                 if bucket is Bucket.NEITHER:
                     continue

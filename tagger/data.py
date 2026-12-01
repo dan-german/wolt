@@ -157,7 +157,7 @@ def build_corpus_pools() -> dict[Role, list[str]]:
         for group in dish.option_groups.values():
             for option in group.options.values():
                 bucket, key, _ = classify_option(
-                    option.name, group.name, group.type, group.min
+                    option.name, group.name, group.min
                 )
                 role = BUCKET_ROLE.get(bucket)
                 key = clean_name(key)

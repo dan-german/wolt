@@ -74,28 +74,20 @@ def classify_v2(group: GroupRecord, option: OptionRecord) -> Bucket:
 
 def classify_v3(group: GroupRecord, option: OptionRecord) -> Bucket:
     """
-    v3: v2 plus mandatory-choice declines.
+    v3: v2 plus mandatory declines.
 
-    if v2 returns removal, the value still starts with a removal marker, the
-    group is not a remove/without group, and the group is bool/choice with
-    min >= 1, treat the value as a declined selection and return NEITHER.
+    "no x" in a required group declines the group's own offer ("no drink",
+    "no dip") and is NEITHER. "without x" stays REMOVAL, because it names an
+    ingredient the dish normally includes ("without milk", "without cheese").
+    a 1 line check that can reliably distinguish "up-sell/offer" groups from 
+    "ingredient removal" groups.
     """
     bucket = classify_v2(group, option)
-
     if bucket is not Bucket.REMOVAL:
         return bucket
-
     tokens = tokenize(option.name)
-    if not tokens or tokens[0] not in analyzer.REMOVAL_PREFIX:
-        return bucket
-
-    group_tokens = tokenize(group.name)
-    if group_tokens and group_tokens[0] in analyzer.GROUP_REMOVAL_PREFIX:
-        return bucket
-
-    if group.type in {"bool", "choice"} and group.min >= 1:
+    if group.min >= 1 and tokens[0] == "no":
         return Bucket.NEITHER
-
     return bucket
 
 
@@ -130,9 +122,9 @@ def classify_v5(group: GroupRecord, option: OptionRecord) -> Bucket:
     v5: v4 plus affirmative answers.
 
     if v4 returns NEITHER, the value starts with a positive response
-    (yes/ok/okay), and the group is bool/choice with min >= 1, return
-    ADDITION. this resolves the bucket only; the addition key would come from
-    the group target.
+    (yes/ok/okay) in a required group (min >= 1), return ADDITION. this
+    resolves the bucket only; the addition key would come from the group
+    target.
     """
     bucket = classify_v4(group, option)
     tokens = tokenize(option.name)
@@ -141,7 +133,6 @@ def classify_v5(group: GroupRecord, option: OptionRecord) -> Bucket:
         bucket is Bucket.NEITHER
         and tokens
         and tokens[0] in analyzer.POSITIVE_RESPONSE_TOKENS
-        and group.type in {"bool", "choice"}
         and group.min >= 1
     ):
         return Bucket.ADDITION

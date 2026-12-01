@@ -30,7 +30,7 @@ def build_rows(group: GroupRecord) -> list[Row]:
     rows = []
     for option, label in zip(group.options, group.labels):
         bucket, _key, _ = classify_option(
-            option.name, group.name, group.type, group.min)
+            option.name, group.name, group.min)
         rows.append(Row(
             name=option.name,
             gemini_bucket=label.bucket,

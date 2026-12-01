@@ -46,42 +46,42 @@
         <tr>
           <td>v0</td>
           <td>A leading no/without/remove means removal; otherwise addition.</td>
-          <td>97.09%</td>
-          <td>99.96%</td>
-          <td>78.19%</td>
-          <td>83.79%</td>
+          <td>97.34%</td>
+          <td>99.97%</td>
+          <td>80.88%</td>
+          <td>84.60%</td>
         </tr>
         <tr>
           <td>v1</td>
           <td>If the group name looks like a removal group, bare values become removals.</td>
-          <td>97.77%</td>
-          <td>99.91%</td>
-          <td>79.38%</td>
-          <td>94.41%</td>
+          <td>98.04%</td>
+          <td>99.92%</td>
+          <td>81.70%</td>
+          <td>94.85%</td>
         </tr>
         <tr>
           <td>v2</td>
-          <td>Ignore plain yes/no groups.</td>
-          <td>97.85%</td>
-          <td>99.73%</td>
-          <td>86.43%</td>
-          <td>94.41%</td>
+          <td>Ignore bare acknowledgements (“No”, “Yes”, “No thanks”).</td>
+          <td>98.10%</td>
+          <td>99.74%</td>
+          <td>88.95%</td>
+          <td>94.85%</td>
         </tr>
         <tr>
           <td>v3</td>
-          <td>In a required choice group, “No X” means decline, not remove.</td>
-          <td>97.85%</td>
-          <td>99.73%</td>
-          <td>94.59%</td>
-          <td>92.69%</td>
+          <td>In a required group, a value starting with “No” is a decline; “Without X” stays a removal.</td>
+          <td>98.10%</td>
+          <td>99.74%</td>
+          <td>95.15%</td>
+          <td>92.73%</td>
         </tr>
         <tr>
           <td>v4</td>
           <td>Remove sizes and quantities; if only a quantity remains, skip the value.</td>
-          <td>98.08%</td>
-          <td>99.63%</td>
-          <td>94.59%</td>
-          <td>92.69%</td>
+          <td>98.30%</td>
+          <td>99.59%</td>
+          <td>95.15%</td>
+          <td>92.73%</td>
         </tr>
       </tbody>
     </table>

@@ -1,4 +1,3 @@
-import argparse
 import json
 import sys
 
@@ -9,7 +8,7 @@ import torch
 from torch.nn.utils.rnn import pad_sequence
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from src.analyzer import Query, tokenize  # noqa: E402
+from src.analyzer import Query, tokenize, EXTRA_CUES  # noqa: E402
 from tagger.model import Tagger  # noqa: E402
 from tagger.train import BIOS  # noqa: E402
 
@@ -20,11 +19,14 @@ ROOT = Path(__file__).resolve().parent
 def decode(words: list[str], bios: list[str]) -> Query:
     query = Query([], [], [])
     role, buf = None, []
+    prev_word = ""
 
     # sentinel closes the last span
     for word, bio in zip(words + [""], bios + ["O"]):
+        # if we're inside a span, collect the word into the buff
         if bio.startswith("I-") and bio[2:] == role:
             buf.append(word)
+            prev_word = word
             continue
 
         if role:
@@ -35,7 +37,14 @@ def decode(words: list[str], bios: list[str]) -> Query:
             elif role == "REMOVAL":
                 query.removals.append(" ".join(buf))
 
-        role, buf = (bio[2:], [word]) if bio != "O" else (None, [])
+        if bio != "O":
+            role = bio[2:]
+            buf = [prev_word, word] if (
+                # add prev_word to be an addition if it's prefixed with {extra/double/more}
+                role == "ADDITION" and prev_word in EXTRA_CUES) else [word]
+        else:
+            role, buf = None, []
+        prev_word = word
 
     return query
 
@@ -78,10 +87,3 @@ def predict(texts: list[str], model: Tagger, word2id: dict[str, int]):
 def run(text: str) -> Query:
     model, word2id, _ = load_model()
     return predict([text], model, word2id)[0][2]
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("query", nargs="+")
-    text = " ".join(parser.parse_args().query)
-    print(run(text))

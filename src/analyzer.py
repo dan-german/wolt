@@ -4,36 +4,13 @@ from enum import Enum, auto
 from dataclasses import dataclass
 
 
+EXTRA_CUES = {"extra", "double", "more"}
 ARTICLES = {"a", "an", "the"}
-ADDITION_PREFIX = {"add", "added", "extra", "more", "with"}
+ADDITION_PREFIX = {"add", "added", "with"}
 REMOVAL_PREFIX = {"no", "without", "remove"}
 RESPONSE_TOKENS = {"no", "thanks", "thank",
                    "you", "please", "ok", "okay", "yes"}
 POSITIVE_RESPONSE_TOKENS = {"yes", "ok", "okay"}
-
-
-"""
-units    count
-l        937
-ml       622
-cl       491
-pcs/pc   529
-g        390
-cm       248
-pieces   93
-tk       42
-st       33
-kpl      33
-oz       16
-grams    17
-kg       12
-mm        7
-dl        4
-gr        3
-liters    2
-"""
-
-# regex for quantity removal
 QUANTITY_RE = re.compile(
     r"\b(?:\d+\s*[x\u00d7]\s*)?\d+(?:[.,]\d+)?[\s-]*"
     r"(?:liters?|grams?|pieces?|pcs?|kpl|tk|cm|mm|oz|ml|cl|dl|kg|gr|g|l|st)\b\.?"
@@ -47,6 +24,21 @@ class Bucket(Enum):
     ADDITION = auto()
     REMOVAL = auto()
     NEITHER = auto()
+
+
+@dataclass
+class Query:
+    subject: list[str]
+    additions: list[str]
+    removals: list[str]
+
+    def __repr__(self):
+        lines = [
+            " ".join(self.subject),
+            *[f"  + {a}" for a in self.additions],
+            *[f"  - {r}" for r in self.removals],
+        ]
+        return "\n".join(lines)
 
 
 def normalize(text: str) -> str:
@@ -71,21 +63,16 @@ def strip_quantities(text: str) -> str:
     return QUANTITY_RE.sub(" ", text)
 
 
-def strip_article(words: list[str]) -> list[str]:
-    "drop one leading a / an / the"
-    if words and words[0] in ARTICLES:
-        return words[1:]
-    return words
-
-
-NONE: tuple[Bucket, str, list[str]] = (Bucket.NEITHER, "", [])
-
-
 def classify_option(
     name: str,
     group_name: str = "",
     group_min: int = 0,
 ) -> tuple[Bucket, str, list[str]]:
+    def strip_article(words: list[str]) -> list[str]:
+        "drop one leading a / an / the"
+        return words[1:] if (words and words[0] in ARTICLES) else words
+    NONE: tuple[Bucket, str, list[str]] = (Bucket.NEITHER, "", [])
+
     tokens = tokenize(name)
     # v2 - empty names or plain response values are ignored
     if not tokens or set(tokens) <= RESPONSE_TOKENS:
@@ -106,7 +93,7 @@ def classify_option(
         name_toks = strip_article(stripped[1:])
     else:
         bucket = Bucket.ADDITION
-        if prefix in ADDITION_PREFIX:
+        if prefix in ADDITION_PREFIX | EXTRA_CUES:
             name_toks = strip_article(stripped[1:])
         else:
             name_toks = strip_article(stripped)
@@ -119,21 +106,6 @@ def classify_option(
         return NONE
 
     return bucket, " ".join(name_toks), name_toks
-
-
-@dataclass
-class Query:
-    subject: list[str]
-    additions: list[str]
-    removals: list[str]
-
-    def __repr__(self):
-        lines = [
-            " ".join(self.subject),
-            *[f"  + {a}" for a in self.additions],
-            *[f"  - {r}" for r in self.removals],
-        ]
-        return "\n".join(lines)
 
 
 # ****************** TESTS ******************

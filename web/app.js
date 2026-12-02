@@ -13,7 +13,8 @@ const GENERIC_BRAND_WORDS = new Set([
   "bar", "pub", "r", "the", "la", "da",
 ]);
 
-const ADDITION_PREFIX = new Set(["add", "added", "extra", "more", "with"]);
+const EXTRA_CUES = new Set(["extra", "double", "more"]);
+const ADDITION_PREFIX = new Set(["add", "added", "with"]);
 const REMOVAL_PREFIX = new Set(["no", "without", "remove"]);
 const RESPONSE_TOKENS = new Set([
   "no", "thanks", "thank", "you", "please", "ok", "okay", "yes",
@@ -51,6 +52,7 @@ function loadIndex() {
         index.tokenIds = new Map(
           index.tokens.map((token, id) => [token, id])
         );
+        index.docSets = new Map();
         index.addKeySets = index.add_keys.map(
           (key) => new Set(key.map((id) => index.tokens[id]))
         );
@@ -120,7 +122,10 @@ function optionKey(text) {
   const stripped = tokenize(text.replace(QUANTITY_RE, " "));
   if (!stripped.length) return null;
 
-  const nameTokens = REMOVAL_PREFIX.has(prefix) || ADDITION_PREFIX.has(prefix)
+  const isPrefix = REMOVAL_PREFIX.has(prefix) ||
+    ADDITION_PREFIX.has(prefix) ||
+    EXTRA_CUES.has(prefix);
+  const nameTokens = isPrefix
     ? stripArticle(stripped.slice(1))
     : stripArticle(stripped);
 
@@ -135,6 +140,7 @@ function decode(words, tags) {
   const query = { subject: [], additions: [], removals: [] };
   let role = null;
   let buffer = [];
+  let previous = "";
 
   function close() {
     if (role === "SUBJECT") query.subject.push(...buffer);
@@ -148,12 +154,22 @@ function decode(words, tags) {
 
     if (tag.startsWith("I-") && tag.slice(2) === role) {
       buffer.push(word);
+      previous = word;
       continue;
     }
 
     close();
-    role = tag === "O" ? null : tag.slice(2);
-    buffer = tag === "O" ? [] : [word];
+    if (tag === "O") {
+      role = null;
+      buffer = [];
+    } else {
+      role = tag.slice(2);
+      // keep an extra cue ("extra cheese") with the addition it modifies
+      buffer = role === "ADDITION" && EXTRA_CUES.has(previous)
+        ? [previous, word]
+        : [word];
+    }
+    previous = word;
   }
 
   return query;
@@ -293,61 +309,120 @@ function modifierCandidates(index, queryAdds, queryRems) {
   return [...docs].map((doc) => [doc, 0]);
 }
 
-function matchOptions(docOptions, queryKeys, keySets) {
-  const matches = [];
+// docs a token appears in, built lazily (only for modifier tokens we look up)
+function postingHasDoc(index, tokenId, doc) {
+  let docs = index.docSets.get(tokenId);
+  if (!docs) {
+    const flat = index.postings[tokenId];
+    docs = new Set();
+    for (let i = 0; i < flat.length; i += 2) docs.add(flat[i]);
+    index.docSets.set(tokenId, docs);
+  }
+  return docs.has(doc);
+}
 
-  for (const queryKey of queryKeys) {
-    let best = null;
+function inDishContent(index, doc, key) {
+  for (const token of key) {
+    const tokenId = index.tokenIds.get(token);
+    if (tokenId === undefined) return false;
+    if (!postingHasDoc(index, tokenId, doc)) return false;
+  }
+  return true;
+}
 
-    for (const [keyId, nameId] of docOptions) {
-      const key = keySets[keyId];
-      if (!isSubset(queryKey, key)) continue;
+// the most specific option this dish offers for the requested key
+function matchOpt(docOptions, queryKey, keySets) {
+  let best = null;
 
-      const extra = key.size - queryKey.size;
-      if (best === null || extra < best.extra) {
-        best = { nameId, extra };
-      }
+  for (const [keyId, nameId] of docOptions) {
+    const key = keySets[keyId];
+    if (!isSubset(queryKey, key)) continue;
+
+    const remaining = key.size - queryKey.size;
+    if (best === null || remaining < best.remaining) {
+      best = { nameId, remaining };
     }
-
-    if (best) matches.push(best);
   }
 
-  return matches;
+  return best;
+}
+
+function remainingToks(matched) {
+  return matched.reduce((sum, match) => sum + match.remaining, 0);
+}
+
+// content first unless explicitly asked for extra, then add-on option
+function evalAdds(index, doc, queryAdds) {
+  const matched = [];
+  const mentioned = [];
+  let missing = 0;
+
+  for (const { key, isExtra } of queryAdds) {
+    if (!isExtra && inDishContent(index, doc, key)) {
+      mentioned.push(key);
+      continue;
+    }
+
+    const match = matchOpt(index.doc_add[doc], key, index.addKeySets);
+    if (match) matched.push(match);
+    else missing += 1;
+  }
+
+  const rank = [missing, matched.length, remainingToks(matched)];
+  return { rank, matched, mentioned };
+}
+
+// real removal option first, then a dish that never mentions it
+function evalRems(index, doc, queryRems) {
+  const matched = [];
+
+  for (const key of queryRems) {
+    const match = matchOpt(index.doc_rem[doc], key, index.remKeySets);
+    if (match) matched.push(match);
+    else if (inDishContent(index, doc, key)) return null;
+  }
+
+  const rank = [-matched.length, remainingToks(matched)];
+  return { rank, matched };
+}
+
+function compareRank(a, b) {
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return a[i] - b[i];
+  }
+  return 0;
 }
 
 function scoreDishes(index, parsed) {
-  const queryAdds = parsed.additions.map(optionKey).filter(Boolean);
+  const queryAdds = [];
+  for (const addition of parsed.additions) {
+    const key = optionKey(addition);
+    if (key) {
+      queryAdds.push({ key, isExtra: EXTRA_CUES.has(addition.split(" ")[0]) });
+    }
+  }
   const queryRems = parsed.removals.map(optionKey).filter(Boolean);
   const candidates = parsed.subject.length
     ? bm25(index, parsed.subject)
-    : modifierCandidates(index, queryAdds, queryRems);
+    : modifierCandidates(
+      index, queryAdds.map((add) => add.key), queryRems
+    );
   const scored = [];
 
   for (const [doc, bm25Score] of candidates) {
-    const matchedAdds = matchOptions(
-      index.doc_add[doc], queryAdds, index.addKeySets
-    );
-    const matchedRems = matchOptions(
-      index.doc_rem[doc], queryRems, index.remKeySets
-    );
-
+    const rems = evalRems(index, doc, queryRems);
+    if (!rems) continue;
     scored.push({
       doc,
       bm25: bm25Score,
-      matchedAdds,
-      matchedRems,
-      missingAdds: queryAdds.length - matchedAdds.length,
-      missingRems: queryRems.length - matchedRems.length,
-      extraAdds: matchedAdds.reduce((sum, match) => sum + match.extra, 0),
-      extraRems: matchedRems.reduce((sum, match) => sum + match.extra, 0),
+      adds: evalAdds(index, doc, queryAdds),
+      rems,
     });
   }
 
   scored.sort((a, b) =>
-    a.missingRems - b.missingRems ||
-    a.extraRems - b.extraRems ||
-    a.missingAdds - b.missingAdds ||
-    a.extraAdds - b.extraAdds ||
+    compareRank(a.rems.rank, b.rems.rank) ||
+    compareRank(a.adds.rank, b.adds.rank) ||
     b.bm25 - a.bm25
   );
 
@@ -388,31 +463,33 @@ function render(index, hits, query) {
       ` — ${restaurant}, ${city.charAt(0).toUpperCase()}${city.slice(1)}`
     );
 
-    const additions = hit.matchedAdds.map(
+    const mentioned = hit.adds.mentioned.map(
+      (key) => `${[...key].sort().join(" ")} (mentioned in dish!)`
+    );
+    const additions = hit.adds.matched.map(
       (match) => index.names[match.nameId].trim()
     );
-    const removals = hit.matchedRems.map(
+    const removals = hit.rems.matched.map(
       (match) => index.names[match.nameId].trim()
     );
 
-    if (additions.length || removals.length) {
+    if (mentioned.length || additions.length || removals.length) {
       const modifiers = document.createElement("div");
       modifiers.className = "modifiers";
+      let first = true;
 
-      if (additions.length) {
+      function appendPart(className, text) {
+        if (!first) modifiers.append(" · ");
+        first = false;
         const span = document.createElement("span");
-        span.className = "mod-add";
-        span.textContent = `+ ${additions.join(", ")}`;
+        span.className = className;
+        span.textContent = text;
         modifiers.append(span);
       }
 
-      if (removals.length) {
-        if (additions.length) modifiers.append(" · ");
-        const span = document.createElement("span");
-        span.className = "mod-rem";
-        span.textContent = `− ${removals.join(", ")}`;
-        modifiers.append(span);
-      }
+      if (mentioned.length) appendPart("mod-mentioned", `+ ${mentioned.join(", ")}`);
+      if (additions.length) appendPart("mod-add", `+ ${additions.join(", ")}`);
+      if (removals.length) appendPart("mod-rem", `− ${removals.join(", ")}`);
 
       item.append(document.createElement("br"), modifiers);
     }

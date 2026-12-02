@@ -134,6 +134,10 @@ a:has(> code):hover code {
   font-size: 0.9rem;
 }
 
+.mod-mentioned {
+  color: #2b4c7e;
+}
+
 .mod-add {
   color: #2d9842;
 }

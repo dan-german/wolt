@@ -95,11 +95,19 @@
     tested, but the added complexity isn't worth the gains, so we stop here.
     (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/extra/rule_report.py"><code>extra/rule_report.py</code></a>)</p>
   <h1>Retrieval</h1>
-  <p>We build an index over dish names and descriptions, plus two phrase maps: one for additions and one for
-    removals. (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/src/index.py"><code>src/index.py</code></a>)</p>
-  <p>BM25 retrieves candidate dishes by subject: <b>pizza</b>, <b>hamburger</b>, <b>sushi</b>, and so on. The maps
-    then score each dish by how many <b>requested</b> modifiers it offers. (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/src/search.py"><code>src/search.py</code></a>)</p>
-  <p>When the query has no subject, candidates come directly from the phrase maps.</p>
+  <p>We index every dish's name and description alongside two option maps: one for additions and one for removals.
+    (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/src/index.py"><code>src/index.py</code></a>)</p>
+  <p>Given a query, BM25 retrieves candidate dishes by subject (<b>pizza</b>, <b>hamburger</b>, <b>sushi</b>), or pulls
+    directly from the option maps when there is no subject. Each candidate is then ranked by how well its text and
+    options satisfy the requested modifiers
+    (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/src/search.py"><code>src/search.py</code></a>):</p>
+  <ol>
+    <li><b>Removals</b> (<em>"no tomato"</em>): dishes with an explicit removal option come first, followed by dishes
+      that never mention tomato. Dishes that mention tomato with no way to remove it are discarded.</li>
+    <li><b>Additions</b> (<em>"with cheese"</em>): dishes that already mention cheese come first, followed by dishes
+      that offer it as an add-on option. Asking for <em>"extra cheese"</em> skips the description and requires the
+      option.</li>
+  </ol>
   <h1>Tagger</h1>
   <p>The tagger parses a natural-language query into three parts: a <b>subject</b>, <b>additions</b>, and
     <b>removals</b>.

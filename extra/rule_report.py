@@ -333,3 +333,25 @@ if __name__ == "__main__":
         ]
         print_metrics(results, title, note)
         print_counts(results, title, note)
+
+
+"""
+units    count
+l        937
+ml       622
+cl       491
+pcs/pc   529
+g        390
+cm       248
+pieces   93
+tk       42
+st       33
+kpl      33
+oz       16
+grams    17
+kg       12
+mm        7
+dl        4
+gr        3
+liters    2
+"""

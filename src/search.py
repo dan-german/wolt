@@ -1,11 +1,11 @@
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import sys
 from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from src.analyzer import Query, classify_option, normalize
+from src.analyzer import Query, classify_option, normalize, EXTRA_CUES
 from src.index import Index, OptionLocation, OptionKey
 from src.loader import Dish
 
@@ -29,19 +29,29 @@ class Result:
 class OptionMatch:
     key: OptionKey
     location: OptionLocation
-    extra_toks: int
+    remaining_toks: int
+
+
+@dataclass
+class ModEval:
+    """how one side of a query (additions or removals) fits a single dish"""
+    rank: tuple[int, ...]
+    matched: list[OptionMatch]
+    mentioned: list[OptionKey] = field(default_factory=list)
+
+    def labels(self, dish: Dish) -> list[str]:
+        return [
+            *[f"{' '.join(sorted(k))} (mentioned in dish!)" for k in self.mentioned],
+            *[option_name(dish, m.location) for m in self.matched],
+        ]
 
 
 @dataclass
 class _ScoredDish:
-    missing_rems: int
-    extra_rems: int
-    missing_adds: int
-    extra_adds: int
-    bm25_score: float
     doc_id: str
-    matched_adds: list[OptionMatch]
-    matched_rems: list[OptionMatch]
+    bm25_score: float
+    adds: ModEval
+    rems: ModEval
 
 
 def bm25(query_tokens: list[str], index: Index,
@@ -65,7 +75,15 @@ def bm25(query_tokens: list[str], index: Index,
     return sorted(scores.items(), key=lambda pair: -pair[1])
 
 
-def dish_ids_by_any_option(index: Index, add_keys: list[OptionKey], rem_keys: list[OptionKey]) -> set[str]:
+def is_option_in_dish_content(doc_id: str, key: OptionKey, index: Index) -> bool:
+    return all(doc_id in index.dish_postings.get(tok, ()) for tok in key)
+
+
+def dish_ids_by_any_option(
+    index: Index,
+    add_keys: list[OptionKey],
+    rem_keys: list[OptionKey]
+) -> set[str]:
     dish_ids: set[str] = set()
 
     for key in rem_keys:
@@ -77,27 +95,18 @@ def dish_ids_by_any_option(index: Index, add_keys: list[OptionKey], rem_keys: li
     return dish_ids
 
 
-def match_opts(
-    option_location_map: dict[OptionKey, OptionLocation],
-    query_option_keys: list[OptionKey],
-) -> list[OptionMatch]:
-    """returns one (key, location) per requested modifier the dish offers"""
-    matched = []
-
-    for q_option_key in query_option_keys:
-        if not q_option_key:
-            continue
-        min_subset_opt_key_in_dish = min(
-            (key for key in option_location_map if q_option_key <= key),
-            key=len,
-            default=None
-        )
-        if min_subset_opt_key_in_dish:
-            # for: q="tomato", dish="tomato suace", delta = 2 - 1 = 1. lower is better
-            extra = len(min_subset_opt_key_in_dish) - len(q_option_key)
-            matched.append(OptionMatch(min_subset_opt_key_in_dish,
-                           option_location_map[min_subset_opt_key_in_dish], extra))
-    return matched
+def match_opt(
+    options: dict[OptionKey, OptionLocation],
+    q_key: OptionKey,
+) -> OptionMatch | None:
+    """the most specific option this dish offers for the requested key"""
+    if not q_key:
+        return None
+    best = min((key for key in options if q_key <= key), key=len, default=None)
+    if best is None:
+        return None
+    # for: q="tomato", dish="tomato sauce", delta = 2 - 1 = 1. lower is better
+    return OptionMatch(best, options[best], len(best) - len(q_key))
 
 
 def option_name(dish: Dish, location: OptionLocation) -> str:
@@ -124,14 +133,59 @@ def chain_key(restaurant: str) -> str:
 Candidate = tuple[str, float]  # (dish_id, score) pair
 
 
+def eval_adds(
+    doc_id: str,
+    options: dict[OptionKey, OptionLocation],
+    q_adds: list[tuple[OptionKey, bool]],
+    index: Index,
+) -> ModEval:
+    """content first unless explicitly asked for extra, then add-on option"""
+    matched: list[OptionMatch] = []
+    content: list[OptionKey] = []
+    missing = 0
+
+    for key, is_extra in q_adds:
+        if not is_extra and is_option_in_dish_content(doc_id, key, index):
+            content.append(key)
+        elif m := match_opt(options, key):
+            matched.append(m)
+        else:
+            missing += 1
+
+    rank = (missing, len(matched), sum(m.remaining_toks for m in matched))
+    return ModEval(rank, matched, content)
+
+
+def eval_rems(
+    doc_id: str,
+    options: dict[OptionKey, OptionLocation],
+    q_rems: list[OptionKey],
+    index: Index,
+) -> ModEval | None:
+    """real removal option first, then a dish that never mentions it."""
+    matched: list[OptionMatch] = []
+
+    for key in q_rems:
+        if m := match_opt(options, key):  # found a removal
+            matched.append(m)
+        # mentioned but can't remove
+        elif is_option_in_dish_content(doc_id, key, index):
+            return None
+
+    rank = (-len(matched), sum(m.remaining_toks for m in matched))
+    return ModEval(rank, matched)
+
+
 def get_scored_dishes(query: Query, index: Index):
     def create_opt_key(text: str) -> OptionKey:
-        # Same builder as build_index: do not re-tokenize ad hoc here.
-        _, _, key_tokens = classify_option(text)
-        return set(key_tokens) or None
+        return set(classify_option(text)[2]) or None
 
-    q_add_keys = [k for a in query.additions if (k := create_opt_key(a))]
-    q_rem_keys = [k for r in query.removals if (k := create_opt_key(r))]
+    q_adds: list[tuple[OptionKey, bool]] = []
+    for a in query.additions:
+        if k := create_opt_key(a):
+            q_adds.append((k, a.split()[0] in EXTRA_CUES))
+
+    q_rems = [k for r in query.removals if (k := create_opt_key(r))]
 
     candidates: list[Candidate] = []
     if query.subject:
@@ -139,36 +193,20 @@ def get_scored_dishes(query: Query, index: Index):
     else:
         candidates = [
             (doc_id, 0.0)
-            for doc_id in dish_ids_by_any_option(index, q_add_keys, q_rem_keys)
+            for doc_id in dish_ids_by_any_option(
+                index, [k for k, _ in q_adds], q_rems
+            )
         ]
 
     scored: list[_ScoredDish] = []
-
     for doc_id, bm25_score in candidates:
-        dish_info = index.doc_info[doc_id]
-        matched_adds = match_opts(dish_info.additions, q_add_keys)
-        matched_rems = match_opts(dish_info.removals, q_rem_keys)
-        missing_rem_count = len(q_rem_keys) - len(matched_rems)
-        missing_add_count = len(q_add_keys) - len(matched_adds)
-        extra_rem_toks = sum(m.extra_toks for m in matched_rems)
-        extra_add_toks = sum(m.extra_toks for m in matched_adds)
-        scored_dish = _ScoredDish(
-            missing_rem_count,
-            extra_rem_toks,
-            missing_add_count,
-            extra_add_toks,
-            bm25_score,
-            doc_id,
-            matched_adds,
-            matched_rems
-        )
-        scored.append(scored_dish)
+        info = index.doc_info[doc_id]
+        if (rems := eval_rems(doc_id, info.removals, q_rems, index)) is None:
+            continue
+        adds = eval_adds(doc_id, info.additions, q_adds, index)
+        scored.append(_ScoredDish(doc_id, bm25_score, adds, rems))
 
-    scored.sort(
-        key=lambda item: (item.missing_rems, item.extra_rems,
-                          item.missing_adds, item.extra_adds,
-                          -item.bm25_score)
-    )
+    scored.sort(key=lambda d: (d.rems.rank, d.adds.rank, -d.bm25_score))
     return scored
 
 
@@ -195,10 +233,8 @@ def search(
                 restaurant=dish.restaurant,
                 name=dish.name,
                 dish_id=dish.id,
-                additions=[option_name(dish, m.location)
-                           for m in item.matched_adds],
-                removals=[option_name(dish, m.location)
-                          for m in item.matched_rems],
+                additions=item.adds.labels(dish),
+                removals=item.rems.labels(dish),
             )
         )
         if len(results) >= limit:

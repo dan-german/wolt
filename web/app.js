@@ -464,7 +464,7 @@ function render(index, hits, query) {
     );
 
     const mentioned = hit.adds.mentioned.map(
-      (key) => `${[...key].sort().join(" ")} (mentioned in dish!)`
+      (key) => [...key].sort().join(" ")
     );
     const additions = hit.adds.matched.map(
       (match) => index.names[match.nameId].trim()
@@ -487,7 +487,7 @@ function render(index, hits, query) {
         modifiers.append(span);
       }
 
-      if (mentioned.length) appendPart("mod-mentioned", `+ ${mentioned.join(", ")}`);
+      if (mentioned.length) appendPart("mod-mentioned", `· ${mentioned.join(", ")}`);
       if (additions.length) appendPart("mod-add", `+ ${additions.join(", ")}`);
       if (removals.length) appendPart("mod-rem", `− ${removals.join(", ")}`);
 

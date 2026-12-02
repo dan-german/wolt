@@ -34,6 +34,19 @@ a:has(> code):hover code {
   background: #d6e6ff;
 }
 
+#query,
+.hint,
+.tokens,
+#status,
+#results {
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+#query {
+  padding: 0.35rem 0.5rem;
+  font-size: 1rem;
+}
+
 .hint {
   margin-left: 0.5rem;
   font-size: 0.85rem;

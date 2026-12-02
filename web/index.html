@@ -11,7 +11,7 @@
 <body>
   <input id="query" type="search" size="50" placeholder="pizza with pineapple" autocomplete="off" spellcheck="false"
     autofocus>
-  <span class="hint">careful — typos aren't handled yet :)</span>
+  <span class="hint">careful! typos aren't handled yet :)</span>
   <div id="tokens" class="tokens" aria-hidden="true"></div>
   <p id="status" aria-live="polite"></p>
   <ol id="results" aria-label="Search results"></ol>
@@ -86,13 +86,13 @@
       </tbody>
     </table>
     <figcaption>
-      <p>Unique group definitions. We prioritize precision over recall: showing a modification the user didn't ask for is worse than missing one.
-      </p>
+      <p>Option values over unique option-group definitions.
+        We prioritize precision over recall: showing an unwanted modification is worse than missing a wanted one.</p>
     </figcaption>
   </figure>
-  <p>We measure impact and coverage on <b>unique group definitions</b>, <b>unique dishes</b> and <b>unique restaurants</b>, so large chains don't end up dominating recall.
-  Further rules are
-    tested, but the added complexity isn't worth the gains, so we stop here.
+  <p>The same confusion matrix is weighted three ways: once per <b>unique group definition</b> (the table above), once per
+    <b>unique dish</b> it appears on, and once per <b>unique restaurant</b>, so large chains don't dominate recall.
+    Further rules are tested, but the added complexity isn't worth the diminishing returns, so we stop here.
     (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/extra/rule_report.py"><code>extra/rule_report.py</code></a>)</p>
   <h1>Retrieval</h1>
   <p>We index every dish's name and description alongside two option maps: one for additions and one for removals.
@@ -170,4 +170,4 @@
   <script type="module" src="./app.js"></script>
 </body>
 
-</html
+</html>

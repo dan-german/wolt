@@ -463,9 +463,10 @@ function render(index, hits, query) {
       ` — ${restaurant}, ${city.charAt(0).toUpperCase()}${city.slice(1)}`
     );
 
-    const mentioned = hit.adds.mentioned.map(
-      (key) => [...key].sort().join(" ")
-    );
+    const mentioned = hit.adds.mentioned.map((key) => {
+      const label = [...key].join(" ");
+      return label.charAt(0).toUpperCase() + label.slice(1);
+    });
     const additions = hit.adds.matched.map(
       (match) => index.names[match.nameId].trim()
     );

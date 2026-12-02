@@ -21,7 +21,7 @@ def group_signature(group: Group) -> GroupKey:
         group.min,
         group.max,
         tuple(sorted(normalize(option.name)
-                     for option in group.options.values())),
+                     for option in group.options)),
     )
 
 
@@ -32,7 +32,7 @@ def dish_signature(dish: Dish) -> tuple:
         normalize(dish.description),
         tuple(sorted(
             group_signature(group)
-            for group in dish.option_groups.values()
+            for group in dish.groups
         )),
     )
 
@@ -50,7 +50,7 @@ def extract_unique_option_groups_by_content(
 if __name__ == "__main__":
     all_dishes = loader.load_dishes()
     all_groups = [group for dish in all_dishes.values()
-                  for group in dish.option_groups.values()]
+                  for group in dish.groups]
 
     # for every group definition, count the unique items and restaurants
     # that contain it.
@@ -58,7 +58,7 @@ if __name__ == "__main__":
     unique_restaurants_by_group: dict[GroupKey, set[str]] = defaultdict(set)
     for dish in all_dishes.values():
         dish_key = dish_signature(dish)
-        for group in dish.option_groups.values():
+        for group in dish.groups:
             group_key = group_signature(group)
             unique_items_by_group[group_key].add(dish_key)
             unique_restaurants_by_group[group_key].add(dish.restaurant)
@@ -78,6 +78,6 @@ if __name__ == "__main__":
                 "unique_restaurants": len(unique_restaurants_by_group[group_key]),
                 "options": [
                     {"name": option.name, "price": option.price}
-                    for option in group.options.values()
+                    for option in group.options
                 ]
             }, ensure_ascii=False) + "\n")

@@ -22,7 +22,7 @@ def flatten(index: Index, dishes: dict) -> dict:
 
     tokens = set(index.dish_postings)
     for option_index in (index.additions, index.removals):
-        for key in option_index.by_key:
+        for key in option_index:
             tokens.update(key)
     tokens = sorted(tokens)
     token_ix = {token: token_id for token_id, token in enumerate(tokens)}
@@ -45,36 +45,29 @@ def flatten(index: Index, dishes: dict) -> dict:
         postings.append(flat)
 
     def option_tables(option_index):
-        keys = list(option_index.by_key)
+        keys = list(option_index)
         key_ix = {key: key_id for key_id, key in enumerate(keys)}
         key_tokens = [[token_ix[token] for token in key] for key in keys]
         by_key = [
-            sorted(doc_ix[dish_id] for dish_id in option_index.by_key[key])
+            sorted(doc_ix[dish_id] for dish_id in option_index[key])
             for key in keys
         ]
-        by_token = [[] for _ in tokens]
-        for key_id, key in enumerate(keys):
-            for token in key:
-                by_token[token_ix[token]].append(key_id)
-        return key_ix, key_tokens, by_token, by_key
+        return key_ix, key_tokens, by_key
 
-    add_ix, add_keys, add_by_token, add_by_key = option_tables(index.additions)
-    rem_ix, rem_keys, rem_by_token, rem_by_key = option_tables(index.removals)
+    add_ix, add_keys, add_by_key = option_tables(index.additions)
+    rem_ix, rem_keys, rem_by_key = option_tables(index.removals)
 
     doc_add = []
     doc_rem = []
     for dish_id in dish_ids:
-        dish = dishes[dish_id]
         info = index.doc_info[dish_id]
         doc_add.append([
-            [add_ix[key], name_id(
-                dish.option_groups[group_id].options[option_id].name)]
-            for key, (group_id, option_id) in info.additions.items()
+            [add_ix[key], name_id(name)]
+            for key, name in info.additions.items()
         ])
         doc_rem.append([
-            [rem_ix[key], name_id(
-                dish.option_groups[group_id].options[option_id].name)]
-            for key, (group_id, option_id) in info.removals.items()
+            [rem_ix[key], name_id(name)]
+            for key, name in info.removals.items()
         ])
 
     return {
@@ -94,10 +87,8 @@ def flatten(index: Index, dishes: dict) -> dict:
         "doc_add": doc_add,
         "doc_rem": doc_rem,
         "add_keys": add_keys,
-        "add_by_token": add_by_token,
         "add_by_key": add_by_key,
         "rem_keys": rem_keys,
-        "rem_by_token": rem_by_token,
         "rem_by_key": rem_by_key,
     }
 

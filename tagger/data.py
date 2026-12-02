@@ -154,8 +154,8 @@ def build_corpus_pools() -> dict[Role, list[str]]:
         if is_valid_span(subject, max_len=4, banned=SERVICE_WORDS | SUBJECT_CUES):
             pools[S].add(subject)
 
-        for group in dish.option_groups.values():
-            for option in group.options.values():
+        for group in dish.groups:
+            for option in group.options:
                 bucket, key, _ = classify_option(
                     option.name, group.name, group.min
                 )

@@ -24,7 +24,7 @@ class Group:
     type: str
     min: int
     max: int
-    options: dict[str, Option]
+    options: list[Option]
 
 
 @dataclass
@@ -35,13 +35,14 @@ class Dish:
     restaurant_id: str
     city: str
     description: str
-    option_groups: dict[str, Group]
+    groups: list[Group]
 
 
 def _collect_groups(item: dict):
-    option_groups = {}
+    # some menus repeat identical groups/options under the same id; keep one
+    option_groups: dict[str, Group] = {}
     for group in item["options"]:
-        option_values = {}
+        option_values: dict[str, Option] = {}
         for option in group["values"]:
             option_values[option["id"]] = Option(option["id"],
                                                  option["name"],
@@ -53,8 +54,8 @@ def _collect_groups(item: dict):
                                            group["type"],
                                            group["min"],
                                            group["max"],
-                                           option_values)
-    return option_groups
+                                           list(option_values.values()))
+    return list(option_groups.values())
 
 
 CITY_FILES = {

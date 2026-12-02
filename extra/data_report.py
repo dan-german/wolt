@@ -134,14 +134,14 @@ def main() -> None:
     all_dishes = loader.load_dishes()
 
     all_options = [option for dish in all_dishes.values()
-                   for group in dish.option_groups.values()
-                   for option in group.options.values()]
+                   for group in dish.groups
+                   for option in group.options]
 
     group_instance_count = 0
     duplicates_map: dict[GroupKey,
                          list[GroupInstance]] = defaultdict(list)
     for dish in all_dishes.values():
-        for group in dish.option_groups.values():
+        for group in dish.groups:
             group_instance_count += 1
             duplicates_map[group_signature(group)].append(GroupInstance(
                 dish.city, dish.restaurant_id, dish.restaurant, dish.name))

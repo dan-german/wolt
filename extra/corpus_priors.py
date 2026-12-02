@@ -15,8 +15,8 @@ def main() -> None:
     counts = {target: Counter() for target in TARGETS}
 
     for dish in loader.load_dishes().values():
-        for group in dish.option_groups.values():
-            for option in group.options.values():
+        for group in dish.groups:
+            for option in group.options:
                 bucket, _, key_tokens = classify_option(
                     option.name, group.name, group.min
                 )

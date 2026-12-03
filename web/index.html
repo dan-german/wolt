@@ -23,7 +23,7 @@
   <h1>Option classification</h1>
   <p>The corpus doesn't explicitly label options as additions/removals, so we classify them using clues from the
     data.
-    We use an LLM to produce silver labels (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/extra/llm_labeler.py"><code>extra/llm_labeler.py</code></a>), then compare our classification rules against
+    We use an LLM to produce <b>silver labels</b> (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/extra/llm_labeler.py"><code>extra/llm_labeler.py</code></a>), then compare our classification rules against
     them:</p>
   <figure class="table-figure">
     <table>
@@ -86,7 +86,7 @@
     </table>
     <figcaption>
       <p>Option values over unique option-group definitions.
-        We prioritize precision over recall: showing an unwanted modification is worse than missing a wanted one.</p>
+        We prioritize <b>precision over recall</b>: showing an unwanted modification is worse than missing a wanted one.</p>
     </figcaption>
   </figure>
   <p>The same confusion matrix is weighted three ways: once per <b>unique group definition</b> (the table above), once per
@@ -96,7 +96,7 @@
   <h1>Retrieval</h1>
   <p>We index every dish's name and description alongside two option maps: one for additions and one for removals.
     (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/src/index.py"><code>src/index.py</code></a>)</p>
-  <p>Given a query, BM25 retrieves candidate dishes by subject (<b>pizza</b>, <b>hamburger</b>, <b>sushi</b>), or pulls
+  <p>Given a query, <b>BM25</b> retrieves candidate dishes by subject (<b>pizza</b>, <b>hamburger</b>, <b>sushi</b>), or pulls
     directly from the option maps when there is no subject. Each candidate is then ranked by how well its text and
     options satisfy the requested modifiers
     (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/src/search.py"><code>src/search.py</code></a>):</p>
@@ -120,7 +120,7 @@
   <p>We have no query data to inspect. Natural-language phrasing is also more varied and nuanced
     than structured restaurant menus, so we use a neural network rather than hand-written rules.</p>
   <h3>Model (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/tagger/model.py"><code>tagger/model.py</code></a>)</h3>
-  <p>We train a tiny, 82k-parameter fixed-window MLP: each token gets an 8-dimensional embedding, the
+  <p>We train a tiny, <b>82k-parameter</b> (0.33 MB) fixed-window MLP: each token gets an 8-dimensional embedding, the
     token and its ±5 neighbours are concatenated into a context window, and a 64-unit hidden
     layer predicts one of seven BIO labels.</p>
   <h3>Data (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/tagger/data.py"><code>tagger/data.py</code></a>)</h3>
@@ -163,7 +163,7 @@
     <code>&lt;subject&gt; with no &lt;removal&gt; and &lt;addition&gt;</code>
   </p>
   <p>The cue frame is identical in both, so the model cannot resolve the final slot from the frame
-    alone. It has to learn lexical priors: onion as removal-heavy, cola as addition-heavy. With real-life data, our
+    alone. It has to learn <b>lexical priors</b>: onion as removal-heavy, cola as addition-heavy. With real-life data, our
     model can learn nuances across languages and localities.</p>
   <script type="module" src="./app.js"></script>
 </body>

@@ -15,22 +15,22 @@ class Tagger(nn.Module):
         word_dim=8,
         hidden=64,
         dropout=0.3,
-        window=5,
+        radius=5
     ):
         super().__init__()
-        self.window = window
+        self.radius = radius
         self.word_embedding = nn.Embedding(vocab_n, word_dim,
                                            padding_idx=0)
-        self.fc = nn.Linear(word_dim * (window * 2 + 1), hidden)
+        self.fc = nn.Linear(word_dim * (radius * 2 + 1), hidden)
         self.dropout = nn.Dropout(dropout)
         self.head = nn.Linear(hidden, label_n)
 
     def forward(self, word_ids):
         x = self.word_embedding(word_ids)
-        padded = F.pad(x, (0, 0, self.window, self.window))
+        padded = F.pad(x, (0, 0, self.radius, self.radius))
         windows = [
             padded[:, index:index + x.size(1)]
-            for index in range(self.window * 2 + 1)
+            for index in range(self.radius * 2 + 1)
         ]
         x = torch.cat(windows, dim=-1)
         x = F.relu(self.fc(x))

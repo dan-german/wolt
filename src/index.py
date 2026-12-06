@@ -6,9 +6,10 @@ from src.loader import Dish
 
 
 DishID = str
-PostingIndex = dict[str, dict[DishID, int]]
-OptionKey = frozenset[str]
-OptionPostings = dict[OptionKey, set[DishID]]
+Token = str
+DishInvertedIndex = dict[Token, dict[DishID, int]]
+OptionKey = frozenset[Token]
+OptionInvertedIndex = dict[OptionKey, set[DishID]]
 OptionDisplayNames = dict[OptionKey, str]
 
 
@@ -21,18 +22,18 @@ class DocInfo:
 
 @dataclass
 class Index:
-    dish_postings: PostingIndex
+    dish_inverted_index: DishInvertedIndex
     doc_info: dict[DishID, DocInfo]
-    additions: OptionPostings
-    removals: OptionPostings
+    additions_inverted_index: OptionInvertedIndex
+    removals_inverted_index: OptionInvertedIndex
     avgdl: float
 
 
 def build_index(dishes: dict[DishID, Dish]) -> Index:
-    dish_postings: PostingIndex = {}
+    dish_idx: DishInvertedIndex = {}
     doc_info: dict[DishID, DocInfo] = {}
-    additions: OptionPostings = {}
-    removals: OptionPostings = {}
+    add_idx: OptionInvertedIndex = {}
+    rem_idx: OptionInvertedIndex = {}
     total_length = 0
 
     for dish in dishes.values():
@@ -41,7 +42,7 @@ def build_index(dishes: dict[DishID, Dish]) -> Index:
         total_length += len(dish_tokens)
 
         for token, count in Counter(dish_tokens).items():
-            dish_postings.setdefault(token, {})[dish.id] = count
+            dish_idx.setdefault(token, {})[dish.id] = count
 
         for group in dish.groups:
             for opt in group.options:
@@ -55,9 +56,9 @@ def build_index(dishes: dict[DishID, Dish]) -> Index:
                 # populate option display_names
                 info_target = info.additions if bucket is Bucket.ADDITION else info.removals
                 info_target.setdefault(opt_key, opt.name)
-                opt_index = additions if bucket is Bucket.ADDITION else removals
+                opt_index = add_idx if bucket is Bucket.ADDITION else rem_idx
                 opt_index.setdefault(opt_key, set()).add(dish.id)
         doc_info[dish.id] = info
 
     avgdl = total_length / max(len(doc_info), 1)
-    return Index(dish_postings, doc_info, additions, removals, avgdl)
+    return Index(dish_idx, doc_info, add_idx, rem_idx, avgdl)

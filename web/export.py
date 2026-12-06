@@ -20,8 +20,8 @@ def flatten(index: Index, dishes: dict) -> dict:
     dish_ids = list(dishes)
     doc_ix = {dish_id: doc_id for doc_id, dish_id in enumerate(dish_ids)}
 
-    tokens = set(index.dish_postings)
-    for option_index in (index.additions, index.removals):
+    tokens = set(index.dish_inverted_index)
+    for option_index in (index.additions_inverted_index, index.removals_inverted_index):
         for key in option_index:
             tokens.update(key)
     tokens = sorted(tokens)
@@ -39,7 +39,7 @@ def flatten(index: Index, dishes: dict) -> dict:
     postings = []
     for token in tokens:
         flat = []
-        for dish_id, tf in index.dish_postings.get(token, {}).items():
+        for dish_id, tf in index.dish_inverted_index.get(token, {}).items():
             flat.append(doc_ix[dish_id])
             flat.append(tf)
         postings.append(flat)
@@ -54,8 +54,8 @@ def flatten(index: Index, dishes: dict) -> dict:
         ]
         return key_ix, key_tokens, by_key
 
-    add_ix, add_keys, add_by_key = option_tables(index.additions)
-    rem_ix, rem_keys, rem_by_key = option_tables(index.removals)
+    add_ix, add_keys, add_by_key = option_tables(index.additions_inverted_index)
+    rem_ix, rem_keys, rem_by_key = option_tables(index.removals_inverted_index)
 
     doc_add = []
     doc_rem = []

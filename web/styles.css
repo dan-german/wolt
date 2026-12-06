@@ -169,7 +169,7 @@ table {
 }
 
 .table-figure table {
-  margin: 0;
+  margin: 0 auto;
 }
 
 .table-figure figcaption {
@@ -200,34 +200,28 @@ thead th {
   font-size: 0.75rem;
 }
 
-tbody td:first-child {
-  text-align: center;
-}
-
-tbody td:nth-child(n+3) {
+tbody td:nth-child(n+2) {
   text-align: right;
 }
 
-/* Variant and description columns */
+/* Rule column */
 thead tr:first-child th:nth-child(1),
-thead tr:first-child th:nth-child(2),
-tbody td:nth-child(1),
-tbody td:nth-child(2) {
+tbody td:nth-child(1) {
   background: #e1e1e1;
 }
 
 /* Addition columns */
-thead tr:first-child th:nth-child(3),
+thead tr:first-child th:nth-child(2),
 thead tr:nth-child(2) th:nth-child(-n+2),
-tbody td:nth-child(3),
-tbody td:nth-child(4) {
+tbody td:nth-child(2),
+tbody td:nth-child(3) {
   background: #d9ffd9;
 }
 
 /* Removal columns */
-thead tr:first-child th:nth-child(4),
+thead tr:first-child th:nth-child(3),
 thead tr:nth-child(2) th:nth-child(n+3),
-tbody td:nth-child(5),
-tbody td:nth-child(6) {
+tbody td:nth-child(4),
+tbody td:nth-child(5) {
   background: #ffd7d7;
 }

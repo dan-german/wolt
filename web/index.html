@@ -19,17 +19,18 @@
   <h1>Our corpus</h1>
   <p><b>95,866</b> dishes from Tallinn, Helsinki, and Stockholm.</p>
   <p><b>1,009,466</b> dish-option instances across <b>160,828</b> option-group instances.</p>
-  <p><b>11,274</b> distinct group definitions. <b>7,802</b> repeat, mostly within one restaurant or chain. (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/extra/data_report.py"><code>extra/data_report.py</code></a>)</p>
+  <p><b>11,274</b> distinct group definitions. <b>7,802</b> repeat, mostly within one venue or chain. (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/extra/data_report.py"><code>extra/data_report.py</code></a>)</p>
   <h1>Option classification</h1>
-  <p>The corpus doesn't explicitly label options as additions/removals, so we classify them using clues from the
-    data.
-    We use an LLM to produce <b>silver labels</b> (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/extra/llm_labeler.py"><code>extra/llm_labeler.py</code></a>), then compare our classification rules against
-    them:</p>
+  <p>Our menus don't explicitly label options as additions/removals, so we use an LLM to produce <b>silver labels</b>
+    (<a target="_blank" rel="noopener"
+      href="https://github.com/dan-german/wolt/blob/main/extra/llm_labeler.py"><code>extra/llm_labeler.py</code></a>),
+    then compare our <b>hand-written</b> rules against them. We pool all options from each distinct group definition and
+    make a confusion matrix:
+  </p>
   <figure class="table-figure">
     <table>
       <thead>
         <tr>
-          <th rowspan="2" scope="col">VARIANT</th>
           <th rowspan="2" scope="col">RULE</th>
           <th colspan="2" scope="colgroup">ADDITION</th>
           <th colspan="2" scope="colgroup">REMOVAL</th>
@@ -43,7 +44,6 @@
       </thead>
       <tbody>
         <tr>
-          <td>v0</td>
           <td>A leading no/without/remove means removal; otherwise addition.</td>
           <td>97.34%</td>
           <td>99.97%</td>
@@ -51,15 +51,13 @@
           <td>84.60%</td>
         </tr>
         <tr>
-          <td>v1</td>
-          <td>If the group name looks like a removal group, bare values become removals.</td>
+          <td>A no/without/remove group name makes its options removals.</td>
           <td>98.04%</td>
           <td>99.92%</td>
           <td>81.70%</td>
           <td>94.85%</td>
         </tr>
         <tr>
-          <td>v2</td>
           <td>Ignore bare acknowledgements (“No”, “Yes”, “No thanks”).</td>
           <td>98.10%</td>
           <td>99.74%</td>
@@ -67,15 +65,13 @@
           <td>94.85%</td>
         </tr>
         <tr>
-          <td>v3</td>
-          <td>In a required group, a value starting with “No” is a decline; “Without X” stays a removal.</td>
+          <td>In required groups, “No X” is ignored; “Without X” means removal.</td>
           <td>98.10%</td>
           <td>99.74%</td>
           <td>95.15%</td>
           <td>92.73%</td>
         </tr>
         <tr>
-          <td>v4</td>
           <td>Remove sizes and quantities; if only a quantity remains, skip the value.</td>
           <td>98.30%</td>
           <td>99.59%</td>
@@ -85,14 +81,15 @@
       </tbody>
     </table>
     <figcaption>
-      <p>Option values over unique option-group definitions.
-        We prioritize <b>precision over recall</b>: showing an unwanted modification is worse than missing a wanted one.</p>
+      <p>Each rule builds on the rule above it. We prioritize <b>precision over recall</b>: showing an unwanted
+        modification is worse than missing a wanted
+        one.</p>
     </figcaption>
   </figure>
-  <p>The same confusion matrix is weighted three ways: once per <b>unique group definition</b> (the table above), once per
-    <b>unique dish</b> it appears on, and once per <b>unique restaurant</b>, so large chains don't dominate recall.
-    Further rules are tested, but the added complexity isn't worth the diminishing returns, so we stop here.
-    (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/extra/rule_report.py"><code>extra/rule_report.py</code></a>)</p>
+  <p>Further rules add complexity with diminishing returns. We also weight the matrix by unique dish and unique venue.
+    (<a target="_blank" rel="noopener"
+      href="https://github.com/dan-german/wolt/blob/main/extra/rule_report.py"><code>extra/rule_report.py</code></a>)
+  </p>
   <h1>Retrieval</h1>
   <p>We index every dish's name and description alongside two option maps: one for additions and one for removals.
     (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/src/index.py"><code>src/index.py</code></a>)</p>
@@ -117,8 +114,8 @@
     and no
     <span class="chunk removal"><span class="word">tomato</span><span class="role">removal</span></span>
   </p>
-  <p>We have no query data to inspect. Natural-language phrasing is also more varied and nuanced
-    than structured restaurant menus, so we use a neural network rather than hand-written rules.</p>
+  <p>We have no query data, and natural language is more varied than menu text, so we use a neural network rather than
+    hand-written rules.</p>
   <h3>Model (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/tagger/model.py"><code>tagger/model.py</code></a>)</h3>
   <p>We train a tiny, <b>82k-parameter</b> (0.33 MB) MLP: each token gets an 8-dimensional embedding, the
     token and its ±5 neighbours are concatenated into a context window, and a 64-unit hidden
@@ -127,7 +124,7 @@
   <p>We start with templates for the phrasings we expect users to type:
     <code>&lt;subject&gt; with no &lt;removal&gt;</code>,
     <code>&lt;subject&gt; with &lt;addition&gt;</code>, and so on.
-    We fill those templates with real subjects, additions, and removals from the corpus, generating
+    We fill those templates with real subjects, additions, and removals from our menus, generating
     <b>30,000</b> synthetic queries.
   </p>
   <h3>Debugging ambiguity (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/extra/priors.py"><code>extra/priors.py</code></a>)</h3>

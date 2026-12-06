@@ -6,7 +6,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.analyzer import Query, classify_option, normalize, EXTRA_CUES
-from src.index import Index, OptionKey, DishID, OptionPostings
+from src.index import Index, OptionKey, DishID, OptionInvertedIndex, OptionDisplayNames
 from src.loader import Dish
 
 
@@ -62,7 +62,7 @@ def bm25(query_tokens: list[str], index: Index,
     scores: dict[DishID, float] = {}
 
     for token in set(query_tokens):
-        postings = index.dish_postings.get(token)
+        postings = index.dish_inverted_index.get(token)
         if not postings:
             continue
         n = len(postings)
@@ -82,26 +82,26 @@ def find_dish_ids_by_any_option(
         add_keys: list[OptionKey],
         rem_keys: list[OptionKey]
 ) -> set[DishID]:
-    def dishes_by_opt_key(postings: OptionPostings, q_opt_key: OptionKey) -> set[DishID]:
+    def dishes_by_opt_key(option_inverted_index: OptionInvertedIndex, q_opt_key: OptionKey) -> set[DishID]:
         if not q_opt_key:
             return set()
         return {
             dish_id
-            for key, dish_ids in postings.items()
+            for key, dish_ids in option_inverted_index.items()
             if q_opt_key <= key
             for dish_id in dish_ids
         }
 
     dish_ids: set[DishID] = set()
     for key in rem_keys:
-        dish_ids.update(dishes_by_opt_key(index.removals, key))
+        dish_ids.update(dishes_by_opt_key(index.removals_inverted_index, key))
     for key in add_keys:
-        dish_ids.update(dishes_by_opt_key(index.additions, key))
+        dish_ids.update(dishes_by_opt_key(index.additions_inverted_index, key))
     return dish_ids
 
 
 def find_option_in_dish(
-        dish_options: dict[OptionKey, str],
+        dish_options: OptionDisplayNames,
         query_opt_key: OptionKey
 ) -> OptionMatch | None:
     # when requesting "tomato", returning "tomato sauce" is ok,
@@ -116,12 +116,12 @@ def find_option_in_dish(
 
 
 def is_option_in_dish_content(doc_id: DishID, key: OptionKey, index: Index) -> bool:
-    return all(doc_id in index.dish_postings.get(tok, ()) for tok in key)
+    return all(doc_id in index.dish_inverted_index.get(tok, ()) for tok in key)
 
 
 def eval_adds(
     doc_id: DishID,
-    dish_options: dict[OptionKey, str],
+    dish_options: OptionDisplayNames,
     query_options: list[tuple[OptionKey, bool]],
     index: Index,
 ) -> ModEvaluation:
@@ -161,7 +161,7 @@ def eval_adds(
 
 def eval_rems(
     doc_id: DishID,
-    dish_options: dict[OptionKey, str],
+    dish_options: OptionDisplayNames,
     q_opts: list[OptionKey],
     index: Index,
 ) -> ModEvaluation | None:
@@ -204,10 +204,10 @@ def get_scored_dishes(query: Query, index: Index):
 
     scored_dishes: list[_ScoredDish] = []
     for doc_id, bm25_score in candidates:
-        info = index.doc_info[doc_id]
-        if (matching_rems := eval_rems(doc_id, info.removals, q_rems, index)) is None:
+        dish_info = index.doc_info[doc_id]
+        if (matching_rems := eval_rems(doc_id, dish_info.removals, q_rems, index)) is None:
             continue
-        matching_adds = eval_adds(doc_id, info.additions, q_adds, index)
+        matching_adds = eval_adds(doc_id, dish_info.additions, q_adds, index)
         scored_dishes.append(_ScoredDish(doc_id, bm25_score,
                                          matching_adds, matching_rems))
 

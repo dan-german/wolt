@@ -84,12 +84,13 @@
       <p>Each rule builds on the rule above it. We prioritize <b>precision over recall</b>: showing an unwanted
         modification is worse than missing a wanted
         one.</p>
+      <p>Further rules add complexity with diminishing returns. We also weight the matrix by unique dish and unique
+        venue.
+        (<a target="_blank" rel="noopener"
+          href="https://github.com/dan-german/wolt/blob/main/extra/rule_report.py"><code>extra/rule_report.py</code></a>)
+      </p>
     </figcaption>
   </figure>
-  <p>Further rules add complexity with diminishing returns. We also weight the matrix by unique dish and unique venue.
-    (<a target="_blank" rel="noopener"
-      href="https://github.com/dan-german/wolt/blob/main/extra/rule_report.py"><code>extra/rule_report.py</code></a>)
-  </p>
   <h1>Retrieval</h1>
   <p>We index every dish's name and description alongside two option maps: one for additions and one for removals.
     (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/src/index.py"><code>src/index.py</code></a>)</p>

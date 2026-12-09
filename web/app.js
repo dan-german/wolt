@@ -8,6 +8,17 @@ const K1 = 1.2;
 const B = 0.75;
 const LIMIT = 10;
 
+const EXAMPLES = [
+  "pizza with pineapple",
+  "pancakes with maple syrup",
+  "fries without salt",
+  "burger with extra cheese"
+];
+const TYPE_MS = 70;
+const DELETE_MS = 35;
+const HOLD_MS = 1400;
+const GAP_MS = 250;
+
 const GENERIC_BRAND_WORDS = new Set([
   "ravintola", "restaurant", "restaurang", "cafe", "pizzeria",
   "pizza", "sushi", "burger", "grill", "kebab", "thai",
@@ -596,8 +607,75 @@ async function search() {
 
 input.addEventListener("input", search);
 
+// Load the search data as soon as the page opens, not on first keystroke.
+// Deferred to idle time so the big parse does not stutter the first paint.
+function warm() {
+  Promise.all([loadIndex(), loadTagger()])
+    .then(() => { loaded = true; })
+    .catch(() => {});
+}
+
+if ("requestIdleCallback" in window) requestIdleCallback(warm);
+else setTimeout(warm, 200);
+
+// Type example queries into the placeholder until the user types something.
+// Restarts from a fresh example whenever the field is cleared, so clearing
+// the box never leaves a half-typed example behind.
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+let placeholderTimer;
+let placeholderRun = 0;
+
+function stopPlaceholder() {
+  placeholderRun += 1;
+  clearTimeout(placeholderTimer);
+  placeholderTimer = undefined;
+  input.placeholder = "";
+}
+
+function startPlaceholder() {
+  stopPlaceholder();
+
+  if (reduceMotion.matches) {
+    input.placeholder = EXAMPLES[0];
+    return;
+  }
+
+  const run = placeholderRun;
+  let example = 0;
+  let char = 0;
+  let deleting = false;
+
+  function tick() {
+    if (run !== placeholderRun || input.value) return;
+    const text = EXAMPLES[example];
+    char += deleting ? -1 : 1;
+    input.placeholder = text.slice(0, char);
+
+    let delay = deleting ? DELETE_MS : TYPE_MS;
+    if (!deleting && char === text.length) {
+      deleting = true;
+      delay = HOLD_MS;
+    } else if (deleting && char === 0) {
+      deleting = false;
+      example = (example + 1) % EXAMPLES.length;
+      delay = GAP_MS;
+    }
+    placeholderTimer = setTimeout(tick, delay);
+  }
+
+  placeholderTimer = setTimeout(tick, GAP_MS);
+}
+
+input.addEventListener("input", () => {
+  if (input.value) stopPlaceholder();
+  else if (placeholderTimer === undefined) startPlaceholder();
+});
+
 const initialQuery = new URLSearchParams(location.search).get("q");
 if (initialQuery) {
   input.value = initialQuery;
   search();
+} else {
+  startPlaceholder();
 }

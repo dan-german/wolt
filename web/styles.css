@@ -19,8 +19,13 @@ code {
   font-size: 0.80em;
   line-height: 1;
   vertical-align: middle;
-  background: #eaf2ff;
+  background: #dce6f9;
   border-radius: 3px;
+}
+
+/* linked code keeps the lighter chip so its hover darkens visibly */
+a > code {
+  background: #eaf2ff;
 }
 
 a:has(> code) {

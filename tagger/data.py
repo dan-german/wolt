@@ -81,11 +81,11 @@ TEMPLATES: tuple[Template, ...] = (
     (S, "with", A, ",", "and", A),
     *((S, c1, A, c2, A)
       for c1 in ("with", "with extra", "and", "add", ",")
-      for c2 in ("with", "and", "and extra", ",")),
+      for c2 in ("with", "and", "or", "and extra", ",")),
     *((S, c1, A, c2, A, c3, A)
       for c1 in ("with", "with extra", "and", ",")
-      for c2 in ("with", "and", "and extra", ",")
-      for c3 in ("with", "and", ",")),
+      for c2 in ("with", "and", "or", "and extra", ",")
+      for c3 in ("with", "and", "or", ",")),
 
     # mixed
     *((S, c1, R, c2, A)
@@ -104,7 +104,7 @@ TEMPLATES: tuple[Template, ...] = (
       for c2, c3 in (("and", "and"), ("or", "and"), ("and", "with"), (",", "and"), (",", "with"))),
     *((S, c1, A, c2, A, c3, R)
       for c1 in ("with", "with extra")
-      for c2 in ("and", ",")
+      for c2 in ("and", "or", ",")
       for c3 in ("and no", "without", "no")),
     *((S, c1, A, c2, R)
       for c1 in ("with", "with extra", "add", ", add")

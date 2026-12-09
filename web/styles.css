@@ -38,7 +38,8 @@ a:has(> code):hover code {
 .hint,
 .tokens,
 #status,
-#results {
+#results,
+.metrics {
   font-family: system-ui, -apple-system, sans-serif;
 }
 
@@ -145,6 +146,17 @@ a:has(> code):hover code {
 .modifiers {
   margin-top: 0.15rem;
   font-size: 0.9rem;
+}
+
+.metrics {
+  margin: 0.75rem 0 0;
+  font-size: 0.8rem;
+  color: #777;
+  font-variant-numeric: tabular-nums;
+}
+
+.metrics:empty {
+  display: none;
 }
 
 .mod-mentioned {

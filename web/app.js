@@ -1,6 +1,7 @@
 const input = document.querySelector("#query");
 const status = document.querySelector("#status");
 const results = document.querySelector("#results");
+const metrics = document.querySelector("#metrics");
 const tokenPreview = document.querySelector("#tokens");
 
 const K1 = 1.2;
@@ -436,16 +437,16 @@ function scoreDishes(index, parsed) {
       index, queryAdds.map((add) => add.key), queryRems
     );
   const scored = [];
+  let matched = 0;
 
   for (const [doc, bm25Score] of candidates) {
     const rems = evalRems(index, doc, queryRems);
     if (!rems) continue;
-    scored.push({
-      doc,
-      bm25: bm25Score,
-      adds: evalAdds(index, doc, queryAdds),
-      rems,
-    });
+    const adds = evalAdds(index, doc, queryAdds);
+    if (adds.rank[0] === 0 && rems.matched.length === queryRems.length) {
+      matched += 1;
+    }
+    scored.push({ doc, bm25: bm25Score, adds, rems });
   }
 
   scored.sort((a, b) =>
@@ -454,7 +455,13 @@ function scoreDishes(index, parsed) {
     b.bm25 - a.bm25
   );
 
-  return scored;
+  return {
+    scored,
+    retrieved: candidates.length,
+    matched,
+    additions: queryAdds.length,
+    removals: queryRems.length,
+  };
 }
 
 function dedupeChains(index, hits) {
@@ -472,8 +479,33 @@ function dedupeChains(index, hits) {
   return unique;
 }
 
-function render(index, hits, query) {
+function formatCount(value) {
+  return value.toLocaleString("en-US");
+}
+
+function renderMetrics(stats) {
+  const parts = [
+    `${formatCount(stats.retrieved)} candidates retrieved`,
+  ];
+
+  const dropped = stats.retrieved - stats.scored.length;
+  if (dropped > 0) {
+    parts.push(`${formatCount(dropped)} dropped`);
+  }
+
+  if (stats.additions || stats.removals) {
+    const label = stats.removals && !stats.additions
+      ? "with explicit removal"
+      : "matching all modifiers";
+    parts.push(`${formatCount(stats.matched)} ${label}`);
+  }
+
+  metrics.textContent = parts.join(" · ");
+}
+
+function render(index, hits, query, stats) {
   results.replaceChildren();
+  renderMetrics(stats);
 
   if (hits.length === 0) {
     status.textContent = `No matches for “${query}”.`;
@@ -537,6 +569,7 @@ async function search() {
   if (!query) {
     results.replaceChildren();
     tokenPreview.replaceChildren();
+    metrics.textContent = "";
     status.textContent = "";
     return;
   }
@@ -550,11 +583,13 @@ async function search() {
 
     const prediction = taggerPredict(tagger, query);
     renderTokens(prediction);
-    const hits = dedupeChains(index, scoreDishes(index, prediction.query));
-    render(index, hits, query);
+    const stats = scoreDishes(index, prediction.query);
+    const hits = dedupeChains(index, stats.scored);
+    render(index, hits, query, stats);
   } catch (error) {
     if (current !== requestId) return;
     console.error(error);
+    metrics.textContent = "";
     status.textContent = "Could not load the search data.";
   }
 }

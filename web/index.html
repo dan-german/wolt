@@ -33,14 +33,16 @@
       <thead>
         <tr>
           <th rowspan="2" scope="col">RULE</th>
-          <th colspan="2" scope="colgroup">ADDITION</th>
-          <th colspan="2" scope="colgroup">REMOVAL</th>
+          <th colspan="2" scope="colgroup"><span class="full-label">ADDITION</span><span
+              class="short-label">ADD</span></th>
+          <th colspan="2" scope="colgroup"><span class="full-label">REMOVAL</span><span
+              class="short-label">REM</span></th>
         </tr>
         <tr>
-          <th scope="col">PRECISION</th>
-          <th scope="col">RECALL</th>
-          <th scope="col">PRECISION</th>
-          <th scope="col">RECALL</th>
+          <th scope="col"><span class="full-label">PRECISION</span><span class="short-label">P</span></th>
+          <th scope="col"><span class="full-label">RECALL</span><span class="short-label">R</span></th>
+          <th scope="col"><span class="full-label">PRECISION</span><span class="short-label">P</span></th>
+          <th scope="col"><span class="full-label">RECALL</span><span class="short-label">R</span></th>
         </tr>
       </thead>
       <tbody>
@@ -121,7 +123,8 @@
   <h3>Model (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/tagger/model.py"><code>tagger/model.py</code></a>)</h3>
   <p>We train a tiny, <b>82k-parameter</b> (0.33 MB) MLP: each token gets an 8-dimensional embedding, the
     token and its ±5 neighbours are concatenated into a context window, and a 64-unit hidden
-    layer predicts one of seven BIO labels.</p>
+    layer predicts BIO labels: <code>O</code>, <code>B-/I-SUBJECT</code>, <code>B-/I-ADDITION</code>,
+    <code>B-/I-REMOVAL</code>.</p>
   <h3>Data (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/tagger/data.py"><code>tagger/data.py</code></a>)</h3>
   <p>We start with templates for the phrasings we expect users to type:
     <code>&lt;subject&gt; with no &lt;removal&gt;</code>,

@@ -448,16 +448,15 @@ function scoreDishes(index, parsed) {
       index, queryAdds.map((add) => add.key), queryRems
     );
   const scored = [];
-  let matched = 0;
 
   for (const [doc, bm25Score] of candidates) {
     const rems = evalRems(index, doc, queryRems);
     if (!rems) continue;
     const adds = evalAdds(index, doc, queryAdds);
-    if (adds.rank[0] === 0 && rems.matched.length === queryRems.length) {
-      matched += 1;
-    }
-    scored.push({ doc, bm25: bm25Score, adds, rems });
+    // A dish matches when every addition is mentioned or offered, and evalRems
+    // has not rejected it (removals are satisfied by an option or by absence).
+    const perfect = adds.rank[0] === 0;
+    scored.push({ doc, bm25: bm25Score, adds, rems, perfect });
   }
 
   scored.sort((a, b) =>
@@ -465,6 +464,17 @@ function scoreDishes(index, parsed) {
     compareRank(a.adds.rank, b.adds.rank) ||
     b.bm25 - a.bm25
   );
+
+  // Count matches after collapsing duplicate chains, so the number reflects
+  // what the list would show if it weren't capped at LIMIT.
+  let matched = 0;
+  if (queryAdds.length || queryRems.length) {
+    const chains = new Set();
+    for (const hit of scored) {
+      if (hit.perfect) chains.add(chainKey(index.dishes[hit.doc][1]));
+    }
+    matched = chains.size;
+  }
 
   return {
     scored,
@@ -494,83 +504,99 @@ function formatCount(value) {
   return value.toLocaleString("en-US");
 }
 
-function renderMetrics(stats) {
-  const parts = [
-    `${formatCount(stats.retrieved)} candidates retrieved`,
-  ];
+function capitalize(text) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function renderMetrics(hits, stats) {
+  const parts = [];
+
+  if (stats.additions || stats.removals) {
+    parts.push(`${formatCount(stats.matched)} perfect matches`);
+  } else {
+    parts.push(`${formatCount(hits.length)} results`);
+  }
+
+  parts.push(`${formatCount(stats.retrieved)} candidates retrieved`);
 
   const dropped = stats.retrieved - stats.scored.length;
   if (dropped > 0) {
     parts.push(`${formatCount(dropped)} dropped`);
   }
 
-  if (stats.additions || stats.removals) {
-    const label = stats.removals && !stats.additions
-      ? "with explicit removal"
-      : "matching all modifiers";
-    parts.push(`${formatCount(stats.matched)} ${label}`);
-  }
-
   metrics.textContent = parts.join(" · ");
+}
+
+function makeChip(kind, text) {
+  const chip = document.createElement("span");
+  chip.className = `chip chip-${kind}`;
+  chip.textContent = text;
+  return chip;
 }
 
 function render(index, hits, query, stats) {
   results.replaceChildren();
-  renderMetrics(stats);
 
   if (hits.length === 0) {
-    status.textContent = `No matches for “${query}”.`;
+    metrics.textContent = "";
+    status.textContent = `No matches for "${query}".`;
     return;
   }
+
+  status.textContent = "";
+  renderMetrics(hits, stats);
 
   const fragment = document.createDocumentFragment();
   for (const hit of hits) {
     const [name, restaurant, city] = index.dishes[hit.doc];
     const item = document.createElement("li");
-    const title = document.createElement("strong");
-    title.textContent = name;
-    item.append(
-      title,
-      ` — ${restaurant}, ${city.charAt(0).toUpperCase()}${city.slice(1)}`
-    );
 
-    const mentioned = hit.adds.mentioned.map((key) => {
-      const label = [...key].join(" ");
-      return label.charAt(0).toUpperCase() + label.slice(1);
-    });
+    const main = document.createElement("div");
+    main.className = "result-main";
+
+    const dish = document.createElement("div");
+    dish.className = "result-dish";
+    dish.textContent = name;
+
+    const meta = document.createElement("div");
+    meta.className = "result-meta";
+    meta.textContent = `${restaurant} · ${capitalize(city)}`;
+
+    main.append(dish, meta);
+
+    const mentioned = hit.adds.mentioned.map(
+      (key) => capitalize([...key].join(" "))
+    );
     const additions = hit.adds.matched.map(
-      (match) => index.names[match.nameId].trim()
+      (match) => capitalize(index.names[match.nameId].trim())
     );
     const removals = hit.rems.matched.map(
-      (match) => index.names[match.nameId].trim()
+      (match) => capitalize(index.names[match.nameId].trim())
     );
 
     if (mentioned.length || additions.length || removals.length) {
-      const modifiers = document.createElement("div");
-      modifiers.className = "modifiers";
-      let first = true;
+      const chips = document.createElement("div");
+      chips.className = "result-chips";
 
-      function appendPart(className, text) {
-        if (!first) modifiers.append(" · ");
-        first = false;
-        const span = document.createElement("span");
-        span.className = className;
-        span.textContent = text;
-        modifiers.append(span);
+      if (mentioned.length) {
+        for (const item of mentioned) chips.append(makeChip("in", `✓ ${item}`));
+      }
+      if (additions.length) {
+        for (const item of additions) chips.append(makeChip("add", `+ ${item}`));
+      }
+      if (removals.length) {
+        for (const item of removals) chips.append(makeChip("rem", `− ${item}`));
       }
 
-      if (mentioned.length) appendPart("mod-mentioned", `· ${mentioned.join(", ")}`);
-      if (additions.length) appendPart("mod-add", `+ ${additions.join(", ")}`);
-      if (removals.length) appendPart("mod-rem", `− ${removals.join(", ")}`);
-
-      item.append(document.createElement("br"), modifiers);
+      main.append(chips);
     }
+
+    item.append(main);
 
     fragment.append(item);
   }
 
   results.append(fragment);
-  status.textContent = "";
 }
 
 async function search() {

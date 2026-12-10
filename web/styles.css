@@ -1,13 +1,24 @@
+:root {
+  --sans: system-ui, -apple-system, sans-serif;
+  --serif: Georgia, "Times New Roman", Times, serif;
+  --addition: #2d9842;
+  --removal: #b93b3b;
+  --link: #2b4c7e;
+  --muted: #767676;
+}
+
 body {
   max-width: 900px;
   margin: 0 auto;
   padding: 2rem 1rem;
   box-sizing: border-box;
-  font-size: 1.0625rem;
+  font-family: var(--serif);
+  font-size: 1rem;
   line-height: 1.5;
 }
 
-h1 {
+h1,
+h2 {
   margin: 2rem 0 1.5rem;
   font-size: 1.75rem;
 }
@@ -18,26 +29,33 @@ h3 {
 
 code {
   padding: 0.05em 0.3em;
-  font-size: 0.80em;
+  font-size: 0.70em;
   line-height: 1;
-  vertical-align: middle;
+  vertical-align: 0.06em;
   background: #dce6f9;
   border-radius: 3px;
 }
 
 /* linked code keeps the lighter chip so its hover darkens visibly */
-a > code {
+a>code {
   background: #eaf2ff;
 }
 
 a:has(> code) {
-  color: #2b4c7e;
-  text-decoration: underline;
-  text-decoration-color: #a3c0e8;
-  text-underline-offset: 2px;
+  color: var(--link);
+  text-decoration: none;
 }
 
-a:has(> code):hover code {
+/* external-link glyph lives inside the chip, so it stays part of the code token */
+a>code::after {
+  content: "↗";
+  margin-left: 0.25em;
+  font-family: var(--sans);
+  font-size: 1em;
+  color: #6b87b7;
+}
+
+a>code:hover {
   background: #d6e6ff;
 }
 
@@ -47,7 +65,7 @@ a:has(> code):hover code {
 #status,
 #results,
 .metrics {
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family: var(--sans);
 }
 
 #query {
@@ -58,17 +76,19 @@ a:has(> code):hover code {
 .hint {
   margin-left: 0.5rem;
   font-size: 0.9rem;
-  color: #777;
+  color: var(--muted);
 }
 
 .tokens {
   margin: 0.4rem 0 0;
   font-size: 0.95rem;
   line-height: 1.8;
-  color: #777;
+  color: var(--muted);
 }
 
-.tokens:empty {
+.tokens:empty,
+.metrics:empty,
+#status:empty {
   display: none;
 }
 
@@ -80,21 +100,19 @@ a:has(> code):hover code {
 .tokens .addition,
 .tokens .removal {
   font-weight: 600;
+  border-bottom: 2px solid currentColor;
 }
 
 .tokens .subject {
   color: #333;
-  border-bottom: 2px solid #333;
 }
 
 .tokens .addition {
-  color: #2d9842;
-  border-bottom: 2px solid #2d9842;
+  color: var(--addition);
 }
 
 .tokens .removal {
-  color: #b93b3b;
-  border-bottom: 2px solid #b93b3b;
+  color: var(--removal);
 }
 
 .annotated {
@@ -134,11 +152,11 @@ a:has(> code):hover code {
 }
 
 .chunk.removal .word {
-  color: #b93b3b;
+  color: var(--removal);
 }
 
 .chunk.addition .word {
-  color: #2d9842;
+  color: var(--addition);
 }
 
 .chunk.unknown .word {
@@ -150,37 +168,77 @@ a:has(> code):hover code {
   color: #9a6a00;
 }
 
-.modifiers {
-  margin-top: 0.15rem;
-  font-size: 0.9rem;
-}
-
 .metrics {
-  margin: 0.75rem 0 0;
-  font-size: 0.875rem;
-  color: #777;
+  margin: 0.6rem 0 0.25rem;
+  font-size: 0.8rem;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
-.metrics:empty {
-  display: none;
+#results {
+  margin: 0;
+  padding-left: 2.3rem;
 }
 
-.mod-mentioned {
-  color: #2b4c7e;
+#results li {
+  padding: 0.55rem 0;
+  border-top: 1px solid #e6e6e6;
 }
 
-.mod-add {
-  color: #2d9842;
+#results li:first-child {
+  border-top: 0;
 }
 
-.mod-rem {
-  color: #b93b3b;
+#results li::marker {
+  content: counter(list-item) ".\2003";
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.result-dish {
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.result-meta {
+  margin-top: 0.1rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.result-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.3rem;
+  font-size: 0.75rem;
+}
+
+.chip {
+  padding: 0.12em 0.5em;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.chip-in {
+  background: #eef3fb;
+  color: var(--link);
+}
+
+.chip-add {
+  background: #e9f6e9;
+  color: var(--addition);
+}
+
+.chip-rem {
+  background: #fbeaea;
+  color: var(--removal);
 }
 
 table {
   border-collapse: collapse;
-  margin: 2rem 0;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .table-figure {
@@ -191,9 +249,22 @@ table {
   margin: 0 auto;
 }
 
+/* Column-group tints: applied to the <col> elements so they can't drift */
+.col-rule {
+  background: #e8e8e8;
+}
+
+.col-add {
+  background: #e9f6e9;
+}
+
+.col-rem {
+  background: #fbeaea;
+}
+
 .table-figure figcaption {
-  margin-top: 0.35rem;
-  font-size: 0.875rem;
+  margin-top: 0.5rem;
+  font-size: 0.8rem;
   text-align: center;
   color: #555;
 }
@@ -208,15 +279,53 @@ table {
 
 th,
 td {
-  padding: 0.25rem 0.5rem;
-  vertical-align: top;
-  border: 1px solid #000000;
+  padding: 0.28rem 0.55rem;
+  border: 0;
+  border-bottom: 3px solid #fff;
 }
 
 thead th {
-  text-align: center;
+  padding-top: 0.35rem;
+  padding-bottom: 0.35rem;
+  font-size: 0.7rem;
+  letter-spacing: 0.05em;
+  text-align: right;
   vertical-align: middle;
-  font-size: 0.75rem;
+}
+
+/* Group header labels straddle two columns, so center them */
+thead tr:first-child th {
+  padding-bottom: 0.3rem;
+  text-align: center;
+  border-bottom: 0;
+}
+
+/* The RULE cell spans both header rows, so give it the header/body gap too */
+thead tr:first-child th:first-child {
+  border-bottom: 3px solid #fff;
+}
+
+thead tr:first-child th:nth-child(2) {
+  color: var(--addition);
+}
+
+thead tr:first-child th:nth-child(3) {
+  color: var(--removal);
+}
+
+thead tr:nth-child(2) th {
+  border-bottom: 3px solid #fff;
+}
+
+tbody td {
+  vertical-align: top;
+  line-height: 1.35;
+}
+
+tbody td:nth-child(n+2) {
+  text-align: right;
+  vertical-align: middle;
+  white-space: nowrap;
 }
 
 /* Shorthand column labels are only used on narrow screens */
@@ -224,31 +333,30 @@ thead th {
   display: none;
 }
 
-tbody td:nth-child(n+2) {
-  text-align: center;
-  vertical-align: middle;
+/* Cumulative rules: the + hangs in a gutter, and the rule column stays plain */
+thead tr:first-child th:first-child,
+tbody td:first-child {
+  padding-left: 1.6rem;
+  text-align: left;
 }
 
-/* Rule column */
-thead tr:first-child th:nth-child(1),
-tbody td:nth-child(1) {
-  background: #e1e1e1;
+.rule-plus {
+  display: inline-block;
+  width: 1rem;
+  margin-left: -1rem;
+  font-weight: 700;
+  color: #9a9a9a;
 }
 
-/* Addition columns */
+/* White gutters keep the three column groups visually separate.
+   Header row 2 has no RULE cell, so ADD's PRECISION is nth-child(1) there. */
 thead tr:first-child th:nth-child(2),
-thead tr:nth-child(2) th:nth-child(-n+2),
-tbody td:nth-child(2),
-tbody td:nth-child(3) {
-  background: #d9ffd9;
-}
-
-/* Removal columns */
 thead tr:first-child th:nth-child(3),
-thead tr:nth-child(2) th:nth-child(n+3),
-tbody td:nth-child(4),
-tbody td:nth-child(5) {
-  background: #ffd7d7;
+thead tr:nth-child(2) th:nth-child(1),
+thead tr:nth-child(2) th:nth-child(3),
+tbody td:nth-child(2),
+tbody td:nth-child(4) {
+  border-left: 3px solid #fff;
 }
 
 /* Narrow screens: keep everything inside the viewport */
@@ -273,16 +381,23 @@ tbody td:nth-child(5) {
 
   .table-figure th,
   .table-figure td {
-    padding: 0.3rem 0.15rem;
+    padding: 0.3rem 0.25rem;
     overflow-wrap: break-word;
   }
 
-  .table-figure tbody td {
-    font-size: 0.78rem;
+  .table-figure thead tr:first-child th:first-child,
+  .table-figure tbody td:first-child {
+    padding-left: 0.25rem;
   }
 
-  .table-figure thead th {
-    font-size: 0.7rem;
+  .table-figure .rule-plus {
+    width: auto;
+    margin-left: 0;
+    margin-right: 0.3em;
+  }
+
+  .table-figure tbody td {
+    font-size: 0.75rem;
   }
 
   .table-figure .full-label {
@@ -291,9 +406,5 @@ tbody td:nth-child(5) {
 
   .table-figure .short-label {
     display: inline;
-  }
-
-  .table-figure tbody td:nth-child(n+2) {
-    white-space: nowrap;
   }
 }

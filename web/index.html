@@ -10,26 +10,31 @@
 
 <body>
   <input id="query" type="search" size="50" placeholder="pizza with pineapple" autocomplete="off" spellcheck="false"
-    autofocus>
-  <span class="hint">careful! typos aren't handled yet :)</span>
+    aria-label="Search dishes" aria-describedby="hint" autofocus>
+  <span id="hint" class="hint">careful! typos aren't handled yet :)</span>
   <div id="tokens" class="tokens" aria-hidden="true"></div>
   <p id="status" aria-live="polite"></p>
-  <ol id="results" aria-label="Search results"></ol>
   <p id="metrics" class="metrics" aria-live="polite"></p>
+  <ol id="results" aria-label="Search results"></ol>
   <hr>
   <h1>Our corpus</h1>
   <p><b>95,866</b> dishes from Tallinn, Helsinki, and Stockholm.</p>
   <p><b>1,009,466</b> dish-option instances across <b>160,828</b> option-group instances.</p>
-  <p><b>11,274</b> distinct group definitions. <b>7,802</b> repeat, mostly within one venue or chain. (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/extra/data_report.py"><code>extra/data_report.py</code></a>)</p>
-  <h1>Option classification</h1>
+  <p><b>11,274</b> distinct group definitions. <b>7,802</b> repeat, mostly within one venue or chain. <a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/extra/data_report.py"><code>extra/data_report.py</code></a></p>
+  <h2>Option classification</h2>
   <p>Our menus don't explicitly label options as additions/removals, so we use an LLM to produce <b>silver labels</b>
-    (<a target="_blank" rel="noopener"
-      href="https://github.com/dan-german/wolt/blob/main/extra/llm_labeler.py"><code>extra/llm_labeler.py</code></a>),
+    <a target="_blank" rel="noopener"
+      href="https://github.com/dan-german/wolt/blob/main/extra/llm_labeler.py"><code>extra/llm_labeler.py</code></a>,
     then compare our <b>hand-written</b> rules against them. We pool all options from each distinct group definition and
     make a confusion matrix:
   </p>
   <figure class="table-figure">
     <table>
+      <colgroup>
+        <col class="col-rule">
+        <col span="2" class="col-add">
+        <col span="2" class="col-rem">
+      </colgroup>
       <thead>
         <tr>
           <th rowspan="2" scope="col">RULE</th>
@@ -54,28 +59,28 @@
           <td>84.60%</td>
         </tr>
         <tr>
-          <td>A no/without/remove group name makes its options removals.</td>
+          <td><span class="rule-plus">+</span>A no/without/remove group name makes its options removals.</td>
           <td>98.04%</td>
           <td>99.92%</td>
           <td>81.70%</td>
           <td>94.85%</td>
         </tr>
         <tr>
-          <td>Ignore bare acknowledgements (“No”, “Yes”, “No thanks”).</td>
+          <td><span class="rule-plus">+</span>Ignore bare acknowledgements ("No", "Yes", "No thanks").</td>
           <td>98.10%</td>
           <td>99.74%</td>
           <td>88.95%</td>
           <td>94.85%</td>
         </tr>
         <tr>
-          <td>In required groups, “No X” is ignored; “Without X” means removal.</td>
+          <td><span class="rule-plus">+</span>In required groups, "No X" is ignored; "Without X" means removal.</td>
           <td>98.10%</td>
           <td>99.74%</td>
           <td>95.15%</td>
           <td>92.73%</td>
         </tr>
         <tr>
-          <td>Remove sizes and quantities; if only a quantity remains, skip the value.</td>
+          <td><span class="rule-plus">+</span>Remove sizes and quantities; if only a quantity remains, skip the value.</td>
           <td>98.30%</td>
           <td>99.59%</td>
           <td>95.15%</td>
@@ -84,30 +89,30 @@
       </tbody>
     </table>
     <figcaption>
-      <p>Each rule builds on the rule above it. We prioritize <b>precision over recall</b>: showing an unwanted
+      <p>We prioritize <b>precision over recall</b>: showing an unwanted
         modification is worse than missing a wanted
         one.</p>
       <p>Further rules add complexity with diminishing returns. We also weight the matrix by unique dish and unique
         venue.
-        (<a target="_blank" rel="noopener"
-          href="https://github.com/dan-german/wolt/blob/main/extra/rule_report.py"><code>extra/rule_report.py</code></a>)
+        <a target="_blank" rel="noopener"
+          href="https://github.com/dan-german/wolt/blob/main/extra/rule_report.py"><code>extra/rule_report.py</code></a>
       </p>
     </figcaption>
   </figure>
-  <h1>Retrieval</h1>
+  <h2>Retrieval</h2>
   <p>We index every dish's name and description alongside two option maps: one for additions and one for removals.
-    (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/src/index.py"><code>src/index.py</code></a>)</p>
+    <a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/src/index.py"><code>src/index.py</code></a></p>
   <p>Given a query, <b>BM25</b> retrieves candidate dishes by subject (<b>pizza</b>, <b>hamburger</b>, <b>sushi</b>), or pulls
     directly from the option maps when there is no subject. Each candidate is then ranked by how well its text and
     options satisfy the requested modifiers
-    (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/src/search.py"><code>src/search.py</code></a>):</p>
+    <a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/src/search.py"><code>src/search.py</code></a>:</p>
   <ol>
     <li><b>Removals</b> (<em>"no tomato"</em>): dishes with an explicit removal option come first, followed by dishes
       that never mention tomato. Dishes that mention tomato with no way to remove it are discarded.</li>
     <li><b>Additions</b> (<em>"with cheese"</em>): dishes that already mention cheese come first, followed by dishes
       that offer it as an add-on option.</li>
   </ol>
-  <h1>Tagger</h1>
+  <h2>Tagger</h2>
   <p>The tagger parses a natural-language query into three parts: a <b>subject</b>, <b>additions</b>, and
     <b>removals</b>.
   </p>
@@ -120,19 +125,19 @@
   </p>
   <p>We have no query data, and natural language is more varied than menu text, so we use a neural network rather than
     hand-written rules.</p>
-  <h3>Model (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/tagger/model.py"><code>tagger/model.py</code></a>)</h3>
+  <h3>Model <a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/tagger/model.py"><code>tagger/model.py</code></a></h3>
   <p>We train a tiny, <b>82k-parameter</b> (0.33 MB) MLP: each token gets an 8-dimensional embedding, the
     token and its ±5 neighbours are concatenated into a context window, and a 64-unit hidden
     layer predicts BIO labels: <code>O</code>, <code>B-/I-SUBJECT</code>, <code>B-/I-ADDITION</code>,
     <code>B-/I-REMOVAL</code>.</p>
-  <h3>Data (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/tagger/data.py"><code>tagger/data.py</code></a>)</h3>
+  <h3>Data <a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/tagger/data.py"><code>tagger/data.py</code></a></h3>
   <p>We start with templates for the phrasings we expect users to type:
     <code>&lt;subject&gt; with no &lt;removal&gt;</code>,
     <code>&lt;subject&gt; with &lt;addition&gt;</code>, and so on.
     We fill those templates with real subjects, additions, and removals from our menus, generating
     <b>30,000</b> synthetic queries.
   </p>
-  <h3>Debugging ambiguity (<a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/extra/priors.py"><code>extra/priors.py</code></a>)</h3>
+  <h3>Debugging ambiguity <a target="_blank" rel="noopener" href="https://github.com/dan-german/wolt/blob/main/extra/priors.py"><code>extra/priors.py</code></a></h3>
   <p>Natural language can be ambiguous:</p>
   <p class="annotated">
     <span class="chunk subject"><span class="word">hamburger</span><span class="role">subject</span></span>
